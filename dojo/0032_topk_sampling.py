@@ -25,13 +25,16 @@ check("0032_topk_sampling_eval.py", stage="baseline")
 # Follow-up: 0 < top_p <= 1. Sort survivors by descending scaled logit,
 # breaking ties by token index. Retain the shortest prefix whose cumulative
 # probability reaches top_p; always keep at least one. Compute top-p AFTER
-# top-k and renormalize after both filters. What survives for [3,2,1] at
-# top_p=.8? Compare the cumulative mass before sampling.
+# top-k and renormalize after both filters. With four tied logits, top_k=2
+# and top_p=.5, how many tokens survive? How does temperature affect the
+# surviving tokens when logits differ?
 check("0032_topk_sampling_eval.py", stage="followup")
 
 # %%
 # Production: reject NaN/+inf/all -inf and malformed shapes; allow -inf to
-# mask individual tokens. Stable softmax handles logits near 1e4. Do not
+# mask individual tokens. Keep probabilities stable when finite float64
+# logits or the temperature are extreme. If two logits are near 1e308,
+# which operations can overflow before softmax sees its input? Do not
 # mutate the caller's tensor; seeded torch RNG must replay the same draws.
 # Sorting O(V log V) time and O(V) extra storage is acceptable.
 check("0032_topk_sampling_eval.py", stage="production")
