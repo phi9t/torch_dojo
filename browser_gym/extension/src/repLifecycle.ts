@@ -11,7 +11,7 @@ export type RepChangeResult =
 
 /** The visible gym notebook, even when an unrelated notebook has focus. */
 export interface RepNotebook {
-  read(): Promise<NotebookSnapshot | undefined>;
+  read(): NotebookSnapshot | undefined | Promise<NotebookSnapshot | undefined>;
   open(): Promise<void>;
   replace(notebook: NotebookSnapshot): Promise<void>;
   starter(): Promise<NotebookSnapshot>;
@@ -38,6 +38,8 @@ export class RepLifecycle {
   private activeId?: string;
   private generation = 0;
   private busy = false;
+  private writeSequence = 0;
+  private mirrored?: { id: string; json: string };
   constructor(private readonly options: Options) {}
 
   get id(): string | undefined { return this.activeId; }
@@ -55,8 +57,11 @@ export class RepLifecycle {
   }
 
   private async persist(id: string, notebook: NotebookSnapshot): Promise<AttemptRecord> {
-    const attempt = await this.options.store.saveNotebook(id, notebook);
+    const write = ++this.writeSequence;
+    this.mirrored = undefined;
+    const attempt = this.options.store.saveNotebook(id, notebook);
     await saveAttemptNotebook(this.options.contents, attempt);
+    if (write === this.writeSequence) this.mirrored = { id, json: JSON.stringify(notebook) };
     return attempt;
   }
 
@@ -68,6 +73,8 @@ export class RepLifecycle {
       await saveAttemptNotebook(this.options.contents, attempt);
     }
     await this.options.notebook.replace(notebook);
+    const json = JSON.stringify(notebook);
+    this.mirrored = json === JSON.stringify(attempt.notebook) ? { id: attempt.id, json } : undefined;
   }
 
   /** Save and capture one rep's visible answer before running a check or revealing help. */
@@ -82,13 +89,25 @@ export class RepLifecycle {
     return { attempt, notebook };
   }
 
+  private isMirrored(id: string, notebook: NotebookSnapshot): boolean {
+    return this.mirrored?.id === id && this.mirrored.json === JSON.stringify(notebook);
+  }
+
+  /** Page suspension can cancel all outstanding promises. Commit the visible draft synchronously. */
+  saveBeforeLeaving(notebook: NotebookSnapshot | undefined): void {
+    if (!notebook || this.busy || !this.activeId || this.isMirrored(this.activeId, notebook)) return;
+    this.options.store.saveNotebook(this.activeId, notebook);
+    this.writeSequence += 1;
+    this.mirrored = undefined;
+  }
+
   /** Autosave skips stale captures, including a switch during asynchronous hashing. */
   async save(): Promise<{ saved: boolean; hash?: string }> {
     const context = this.context();
     if (!context.id || !this.isCurrent(context)) return { saved: false };
     const notebook = await this.options.notebook.read();
     if (!notebook || !this.isCurrent(context)) return { saved: false };
-    await this.persist(context.id, notebook);
+    if (!this.isMirrored(context.id, notebook)) await this.persist(context.id, notebook);
     if (!this.isCurrent(context)) return { saved: false };
     let hash: string | undefined;
     try { hash = (await captureSolution(notebook, this.options.exerciseId)).sha256; } catch { /* An unfinished answer can still be saved. */ }

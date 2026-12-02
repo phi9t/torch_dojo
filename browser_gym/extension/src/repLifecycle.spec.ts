@@ -35,7 +35,7 @@ async function practice() {
   const onBusy = vi.fn();
   const rep = new RepLifecycle({ exerciseId: '0059', store, contents, notebook: view, onPhase, onBusy });
   await rep.initialize(visible);
-  return { rep, store, storage, view, onPhase, onBusy, edit: (source: string) => { visible = notebook(source); } };
+  return { rep, store, storage, contents, view, onPhase, onBusy, edit: (source: string) => { visible = notebook(source); } };
 }
 
 describe('RepLifecycle', () => {
@@ -55,6 +55,61 @@ describe('RepLifecycle', () => {
     expect(rep.id).not.toBe(next);
   });
 
+  it('recovers a draft saved on pagehide even when the contents mirror is older', async () => {
+    const { rep, store, contents, view, edit } = await practice();
+    const id = rep.id!;
+    const old = (await store.getAttempt(id))!;
+    edit('half-finished answer');
+    rep.saveBeforeLeaving(await view.read());
+    expect(store.snapshot().attempts[0].notebook).toEqual(notebook('half-finished answer'));
+    expect((await contents.get(old.notebookPath)).content).toEqual(notebook('starter'));
+
+    // A new page sees both durable stores, but none of the old page's pending work.
+    const fresh = new RepLifecycle({ exerciseId: '0059', store, contents, notebook: view });
+    await fresh.initialize(notebook('starter'));
+    expect(fresh.id).toBe(id);
+    expect(await view.read()).toEqual(notebook('half-finished answer'));
+    expect((await contents.get(old.notebookPath)).content).toMatchObject({ cells: notebook('half-finished answer').cells });
+  });
+
+  it('keeps an undo made while an older mirror write is still running', async () => {
+    const { rep, store, view, contents, edit } = await practice();
+    const id = rep.id!;
+    const entered = deferred<void>();
+    const release = deferred<void>();
+    const save = contents.save.bind(contents);
+    vi.spyOn(contents, 'save').mockImplementation(async (path, file) => {
+      if (file.type === 'notebook') { entered.resolve(); await release.promise; }
+      return save(path, file);
+    });
+
+    edit('intermediate draft');
+    const saving = rep.save();
+    await entered.promise;
+    edit('starter');
+    rep.saveBeforeLeaving(await view.read());
+    release.resolve();
+    await saving;
+    const restored = new RepLifecycle({ exerciseId: '0059', store, contents, notebook: view });
+    await restored.initialize(notebook('starter'));
+    expect(restored.id).toBe(id);
+    expect(await view.read()).toEqual(notebook('starter'));
+  });
+
+  it('leaves an unchanged notebook alone on timer ticks or pagehide', async () => {
+    const { rep, store, view, edit, contents } = await practice();
+    const mirror = vi.spyOn(contents, 'save');
+    const commit = vi.spyOn(store, 'saveNotebook');
+    edit('new answer');
+    await rep.save();
+    mirror.mockClear();
+    commit.mockClear();
+    await rep.save();
+    rep.saveBeforeLeaving(await view.read());
+    expect(mirror).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
+  });
+
   it('ignores overlapping switches and autosave while loading', async () => {
     const { rep, onPhase } = await practice();
     const entered = deferred<void>();
@@ -66,6 +121,7 @@ describe('RepLifecycle', () => {
     await entered.promise;
     expect(await rep.change({ kind: 'new' })).toEqual({ status: 'ignored' });
     expect(await rep.save()).toEqual({ saved: false });
+    rep.saveBeforeLeaving(notebook('incoming starter'));
     release.resolve();
     expect((await switching).status).toBe('changed');
     expect(rep.locked).toBe(false);

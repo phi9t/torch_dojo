@@ -223,7 +223,10 @@ const plugin: JupyterFrontEndPlugin<void> = {
         setAttemptTransitionControlsDisabled(busy);
         if (busy) timer.setPaused(true);
       },
-      beforeChange: saveActiveTime,
+      beforeChange: async () => {
+        flushPredictions();
+        await saveActiveTime();
+      },
       onPhase: waitForAttemptTransitionGate
     });
     let starterNotebook: NotebookSnapshot | undefined;
@@ -242,7 +245,17 @@ const plugin: JupyterFrontEndPlugin<void> = {
     document.body.classList.add('dojo-browser-gym');
 
     /** One pending save per drill, so typing in one drill never cancels another's save. */
-    const predictionSaves = new Map<number, number>();
+    const predictionSaves = new Map<number, { timer: number; repId: string; text: string }>();
+    function flushPrediction(drill: number): void {
+      const pending = predictionSaves.get(drill);
+      if (!pending) return;
+      window.clearTimeout(pending.timer);
+      attempts.savePrediction(pending.repId, drill, pending.text);
+      predictionSaves.delete(drill);
+    }
+    function flushPredictions(): void {
+      for (const drill of predictionSaves.keys()) flushPrediction(drill);
+    }
     const bench = new Bench({
       exerciseId: exercise.id,
       title: exercise.title,
@@ -255,11 +268,11 @@ const plugin: JupyterFrontEndPlugin<void> = {
         // Predictions belong to the rep; save shortly after typing pauses.
         const attemptId = rep.id;
         if (!attemptId || isAttemptTransitioning()) return;
-        window.clearTimeout(predictionSaves.get(drill));
-        predictionSaves.set(drill, window.setTimeout(() => {
-          predictionSaves.delete(drill);
-          if (attemptId === rep.id) void attempts.savePrediction(attemptId, drill, text).catch(() => undefined);
-        }, 300));
+        window.clearTimeout(predictionSaves.get(drill)?.timer);
+        const timer = window.setTimeout(() => {
+          try { flushPrediction(drill); } catch (error) { status.textContent = errorMessage(error); }
+        }, 300);
+        predictionSaves.set(drill, { timer, repId: attemptId, text });
       }
     });
     const seals = new StageSeals(stages, stageOrder);
@@ -750,7 +763,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       mountInlineEval();
     }
 
-    async function currentExerciseNotebook(): Promise<NotebookSnapshot | undefined> {
+    function currentExerciseNotebook(): NotebookSnapshot | undefined {
       const notebook = notebookFromWidget(exerciseNotebookWidget());
       return isLoadedExerciseNotebook(notebook) ? notebook : undefined;
     }
@@ -1186,12 +1199,14 @@ const plugin: JupyterFrontEndPlugin<void> = {
     exportAttempt.onclick = async () => {
       if (!rep.id) return;
       await currentHashAndSave();
+      flushPredictions();
       const blob = await attempts.exportAttempt(rep.id);
       downloadBlob(blob, `${exercise.id}-rep-${rep.id}.json`);
     };
 
     exportAll.onclick = async () => {
       await currentHashAndSave();
+      flushPredictions();
       const blob = await attempts.exportAll();
       downloadBlob(blob, `${exercise.id}-reps.json`);
     };
@@ -1442,10 +1457,19 @@ const plugin: JupyterFrontEndPlugin<void> = {
       return result.hash;
     }
 
+    function saveBeforeLeaving(): void {
+      try {
+        rep.saveBeforeLeaving(currentExerciseNotebook());
+        flushPredictions();
+      } catch (error) {
+        status.textContent = `Could not save this rep: ${errorMessage(error)}`;
+      }
+      void saveActiveTime().catch(error => { status.textContent = errorMessage(error); });
+    }
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') void saveActiveTime().catch(() => undefined);
+      if (document.visibilityState === 'hidden') saveBeforeLeaving();
     });
-    window.addEventListener('pagehide', () => { void saveActiveTime().catch(() => undefined); });
+    window.addEventListener('pagehide', saveBeforeLeaving);
 
     const testWindow = window as BrowserGymTestWindow;
     testWindow.__dojoRunAutosaveTick = autosaveTick;

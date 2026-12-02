@@ -8,7 +8,7 @@ export interface NotebookCell {
 }
 
 export interface NotebookSnapshot {
-  metadata?: { dojo?: { exercise_id?: string } };
+  metadata?: { dojo?: { exercise_id?: string }; dojo_rep_revision?: number };
   cells: NotebookCell[];
 }
 

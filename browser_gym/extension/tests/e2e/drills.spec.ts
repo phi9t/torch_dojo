@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { openTab, problemPane } from './bench';
+import { answerEditor, openTab, problemPane, replaceAnswer } from './bench';
 
 async function openDrills(page: Page) {
   await page.goto('lab/?exercise=0059');
@@ -76,4 +76,23 @@ test('reasoning can be revealed before running, and predictions persist with the
   await page.getByRole('button', { name: 'New rep' }).click();
   await openTab(page, 'Drills');
   await expect(drill(page, 'Which rows count in the mean?').getByLabel('Your prediction')).toHaveValue('');
+});
+
+test('an immediate reload preserves both the answer and a pending drill prediction', async ({ page }) => {
+  await page.clock.install();
+  await openDrills(page);
+  // Keep both the periodic notebook save and the prediction debounce from running.
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 5000));
+  const source = 'import numpy as np\n# draft before the first autosave';
+  await replaceAnswer(page, source);
+  const prediction = drill(page, 'Paired or grid?').getByLabel('Your prediction');
+  await prediction.fill('A pair of scalars');
+  const beforeLeaving = await page.evaluate(() => localStorage.getItem('torch-dojo.browser-gym.attempts.v1'));
+  expect(beforeLeaving).not.toContain('draft before the first autosave');
+  expect(beforeLeaving).not.toContain('A pair of scalars');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.clock.resume();
+  await expect(page.getByRole('button', { name: /^Check (?!log)/ })).toBeEnabled({ timeout: 60_000 });
+  await expect(answerEditor(page)).toContainText('draft before the first autosave');
+  await expect(prediction).toHaveValue('A pair of scalars');
 });
