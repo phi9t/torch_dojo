@@ -1,0 +1,45 @@
+.dojo-bench .cm-editor .dojo-numpy-namespace,
+.dojo-bench .cm-editor .dojo-numpy-namespace span {
+  color: var(--dojo-accent);
+  font-weight: 650;
+}
+.dojo-bench .cm-editor .dojo-numpy-function,
+.dojo-bench .cm-editor .dojo-numpy-function span {
+  color: var(--dojo-tok-def);
+  font-weight: 600;
+}
+.dojo-bench .cm-editor .dojo-numpy-type,
+.dojo-bench .cm-editor .dojo-numpy-type span {
+  color: var(--dojo-tok-keyword);
+  font-weight: 600;
+}
+.dojo-bench .cm-editor .dojo-numpy-constant,
+.dojo-bench .cm-editor .dojo-numpy-constant span {
+  color: var(--dojo-tok-number);
+  font-weight: 600;
+}
+.dojo-browser-gym .cm-tooltip.cm-tooltip-autocomplete.dojo-completion-menu,
+.dojo-browser-gym .dojo-completion-menu .cm-tooltip.cm-completionInfo {
+  color: var(--dojo-fg);
+  background: var(--dojo-surface);
+  border: 1px solid var(--dojo-rule);
+  border-radius: 7px;
+  box-shadow: var(--dojo-shadow);
+}
+.dojo-browser-gym .cm-tooltip.cm-tooltip-autocomplete.dojo-completion-menu > ul { border-radius: inherit; }
+.dojo-browser-gym .cm-tooltip.cm-tooltip-autocomplete.dojo-completion-menu > ul > li { padding: 4px 8px; }
+.dojo-browser-gym .cm-tooltip.cm-tooltip-autocomplete.dojo-completion-menu > ul > li[aria-selected] {
+  color: var(--dojo-on-accent);
+  background: var(--dojo-accent);
+}
+.dojo-browser-gym .dojo-completion-menu .cm-completionDetail {
+  font: 11px/1.4 var(--dojo-mono);
+  padding-left: 10px;
+  opacity: .85;
+}
+.dojo-browser-gym .cm-tooltip.cm-completionInfo {
+  max-width: min(32ch, 50vw);
+  padding: 8px 12px;
+  font: 13px/1.5 var(--dojo-ui);
+  overflow-wrap: anywhere;
+}

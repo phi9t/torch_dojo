@@ -24,7 +24,7 @@ import { ActiveTimer } from './activeTimer';
 import { Bench, type DrillCard } from './bench';
 import { helpUsed, repTable } from './repTable';
 import { bestSplits, finishTime, formatDuration, repSplits } from './splits';
-import { passedStages, stageName, StageSeals, type StageOrder } from './seals';
+import { passedStages, resultStage, stageName, StageSeals, type StageOrder } from './seals';
 import { otherCheckpointResults, stageVerifiers } from './squares';
 import { VerifierGrid } from './verifierGrid';
 import { ThemeToggle } from './theme';
@@ -131,8 +131,13 @@ function downloadBlob(blob: Blob, filename: string): void {
  */
 function keepShellChromeHidden(app: JupyterFrontEnd): void {
   const shell = app.shell as LabShell;
+  const workout = new URLSearchParams(window.location.search).has('exercise');
   const hide = () => {
     if (shell.mode !== 'single-document') return;
+    if (workout && shell.isSideTabBarVisible('left')) {
+      shell.collapseLeft();
+      shell.toggleSideTabBarVisibility('left');
+    }
     // The title strip carries only the document name; the menu strip is empty
     // because the main menu is disabled. Layout restores can show them again.
     for (const area of (shell.layout as PanelLayout).widgets) {
@@ -244,6 +249,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     let currentCheck: CheckRun | undefined;
     /** Covers the full check transaction, including append-only receipt commit and UI render. */
     let checkInProgress = false;
+    let pendingCheck: { id?: string; stage: string } | undefined;
     panel.id = 'torch-dojo-gym';
     panel.className = 'dojo-gym-ui dojo-inline-eval';
     document.body.classList.add('dojo-browser-gym');
@@ -261,6 +267,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       for (const drill of predictionSaves.keys()) flushPrediction(drill);
     }
     const bench = new Bench({
+      homeHref,
       exerciseId: exercise.id,
       title: exercise.title,
       topics: exercise.concepts ?? [],
@@ -793,6 +800,11 @@ const plugin: JupyterFrontEndPlugin<void> = {
       const model = await currentExerciseModel();
       if (!model) throw new Error('Open the exercise notebook first.');
       const visibleNotebook = clone(notebook);
+      // Earlier reps relied on the kernel to report a language after startup.
+      const metadata = visibleNotebook.metadata;
+      if (metadata && !metadata.language_info?.name) {
+        metadata.language_info = { ...metadata.language_info, name: 'python', mimetype: 'text/x-python' };
+      }
       const brief = visibleNotebook.cells[0];
       const currentBrief = starterNotebook?.cells[0];
       const briefSource = brief && (Array.isArray(brief.source) ? brief.source.join('') : brief.source);
@@ -908,6 +920,11 @@ const plugin: JupyterFrontEndPlugin<void> = {
       return (await rep.save()).hash;
     }
 
+    function showReceiptBadge(receipt: CheckReceipt | undefined, hash: string | undefined): void {
+      const stage = receipt && stages[resultStage(stages, receipt.result)];
+      bench.layoutControls.setCheckStatus(receipt?.status, stage ? stageName(stage) : '', Boolean(hash && receipt && receipt.sha256 !== hash));
+    }
+
     async function renderAttempt(prefix = ''): Promise<void> {
       const attemptId = rep.id;
       const transitionVersion = rep.version;
@@ -929,6 +946,8 @@ const plugin: JupyterFrontEndPlugin<void> = {
       }
       status.textContent = [prefix, assistance, history].filter(Boolean).join('\n\n');
       const latestReceipt = latestAttempt.receipts.at(-1);
+      if (pendingCheck?.id === attemptId) bench.layoutControls.setCheckStatus('checking', pendingCheck.stage);
+      else showReceiptBadge(latestReceipt, currentHash);
       if (!checkInProgress) {
         grid.showResult(latestReceipt?.result, {
           sourceHash: latestReceipt?.sha256,
@@ -1093,6 +1112,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     }
 
     async function renderResultWithAttempt(result: CheckResult, sourceHash: string, attempt: AttemptRecord, prefix = ''): Promise<void> {
+      pendingCheck = undefined;
       const attemptId = attempt.id;
       const transitionVersion = rep.version;
       const notesRevisionAtStart = notesRevision;
@@ -1117,6 +1137,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         notes.value = latestAttempt.notes;
       }
       status.textContent = [prefix, body, assistance, history].filter(Boolean).join('\n\n');
+      showReceiptBadge(attempt.receipts.at(-1), displayHash);
       grid.showResult(result, {
         sourceHash,
         stale: displayHash !== sourceHash,
@@ -1251,6 +1272,8 @@ const plugin: JupyterFrontEndPlugin<void> = {
       setCheckInProgress(true);
       const checkContext = rep.context();
       const checkedStage = stageSelect.value;
+      pendingCheck = { id: checkContext.id, stage: stageName(checkedStage) };
+      bench.layoutControls.setCheckStatus('checking', pendingCheck.stage);
       // A split is the rep's active time when the passing check was submitted.
       let activeAtCheck = timedRepId === rep.id && !timer.isStopped ? timer.value : undefined;
       void saveActiveTime().catch(() => undefined);
@@ -1293,10 +1316,12 @@ const plugin: JupyterFrontEndPlugin<void> = {
           await waitForCheckGate(attemptId, 'after-render');
         } else if (rep.isCurrent(checkContext)) {
           grid.restore();
+          bench.layoutControls.setCheckStatus('failed', stageName(checkedStage));
           status.textContent = `Check failed${snapshot ? ` · source SHA-256 ${snapshot.sha256}` : ''}: ` +
             (error instanceof Error ? error.message : String(error));
         }
       } finally {
+        pendingCheck = undefined;
         setCheckInProgress(false);
         stop.disabled = true;
       }
@@ -1328,10 +1353,6 @@ const plugin: JupyterFrontEndPlugin<void> = {
     kernelActions.append(kernelStatus, interrupt, restart);
 
     // Side rail: identity, stage seals, then quiet controls.
-    const brand = document.createElement('a');
-    brand.className = 'dojo-eyebrow dojo-home-link';
-    brand.href = homeHref;
-    brand.textContent = '← All workouts';
     const findWorkout = document.createElement('button');
     findWorkout.type = 'button';
     findWorkout.className = 'dojo-find-workout';
@@ -1360,7 +1381,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     progressHeading.textContent = stageOrder === 'independent' ? 'Checkpoints' : 'Stages';
     const railTop = document.createElement('div');
     railTop.className = 'dojo-rail-top';
-    railTop.append(brand, findWorkout);
+    railTop.append(findWorkout);
     const railProgress = document.createElement('div');
     railProgress.className = 'dojo-rail-progress';
     railProgress.append(railHeading, timer.node, progressHeading, seals.node, repSummary);
@@ -1372,6 +1393,8 @@ const plugin: JupyterFrontEndPlugin<void> = {
 
     const helpSection = document.createElement('section');
     helpSection.className = 'dojo-card dojo-help-card';
+    helpSection.setAttribute('aria-label', 'Workout help');
+    helpSection.tabIndex = -1;
     const helpActions = document.createElement('div');
     helpActions.className = 'dojo-action-row';
     helpActions.append(hint, collapseHints, revealSolution);
@@ -1383,7 +1406,9 @@ const plugin: JupyterFrontEndPlugin<void> = {
     briefHint.textContent = 'Show a hint';
     briefHint.disabled = hints.length === 0;
     briefHint.onclick = () => {
+      bench.layoutControls.showPane('results');
       hint.click();
+      helpSection.focus({ preventScroll: true });
       helpSection.scrollIntoView({ block: 'nearest' });
     };
     const briefSolution = document.createElement('button');
@@ -1391,7 +1416,9 @@ const plugin: JupyterFrontEndPlugin<void> = {
     briefSolution.textContent = 'See the reference solution';
     briefSolution.disabled = referenceSolution.length === 0;
     briefSolution.onclick = () => {
+      bench.layoutControls.showPane('results');
       if (!solutionVisible) revealSolution.click();
+      helpSection.focus({ preventScroll: true });
       helpSection.scrollIntoView({ block: 'nearest' });
     };
     bench.briefFooter.append(document.createTextNode('Stuck? '), briefHint, briefSolution);
@@ -1426,7 +1453,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     stop.classList.add('dojo-stop-button');
     const scratchControls = document.createElement('div');
     scratchControls.className = 'dojo-action-row dojo-scratch-controls';
-    scratchControls.append(bench.scratchToggle, bench.scratchRun, bench.shortcutsToggle);
+    scratchControls.append(bench.scratchToggle, bench.scratchRun);
     const resultsHeader = document.createElement('div');
     resultsHeader.className = 'dojo-results-header';
     const resultsTitle = document.createElement('h3');
@@ -1434,7 +1461,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     const resultsNote = document.createElement('span');
     resultsNote.textContent = 'Fresh Python worker';
     resultsHeader.append(resultsTitle, resultsNote);
-    panel.append(resultsHeader, grid.node, readout, feedbackSection, helpSection, scratchControls, bench.scratchNote, bench.shortcutsPanel);
+    panel.append(resultsHeader, grid.node, readout, feedbackSection, helpSection, scratchControls, bench.scratchNote);
     setAttemptTransitionControlsDisabled(true);
 
     // Bench shortcuts. The selectors are more specific than the notebook's own
@@ -1452,8 +1479,8 @@ const plugin: JupyterFrontEndPlugin<void> = {
       execute: () => bench.runScratch()
     });
     app.commands.addCommand('torch-dojo:toggle-expand', {
-      label: 'Expand the answer',
-      execute: () => bench.toggleExpanded()
+      label: 'Toggle focus editor',
+      execute: () => bench.toggleFocus()
     });
     app.commands.addCommand('torch-dojo:stop-check', {
       label: 'Stop check',

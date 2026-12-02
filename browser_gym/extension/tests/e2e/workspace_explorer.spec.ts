@@ -20,6 +20,7 @@ test('pane sizes change by keyboard and pointer, survive reload and preserve the
   const results = page.getByRole('region', { name: 'Workout results' });
   await expect(page.getByRole('button', { name: 'Check baseline' })).toBeEnabled({ timeout: 60_000 });
   await replaceAnswer(page, '# workspace draft');
+  const widthSetting = Number(await horizontal.getAttribute('aria-valuenow'));
   const before = (await problemPane(page).boundingBox())!;
   await horizontal.press('ArrowRight');
   expect((await problemPane(page).boundingBox())!.width).toBeGreaterThan(before.width + 20);
@@ -35,7 +36,7 @@ test('pane sizes change by keyboard and pointer, survive reload and preserve the
   await page.reload();
   await expect(page.getByRole('button', { name: 'Check baseline' })).toBeEnabled({ timeout: 60_000 });
   await expect(answerEditor(page)).toContainText('# workspace draft', { timeout: 60_000 });
-  await expect(horizontal).toHaveAttribute('aria-valuenow', '52');
+  await expect(horizontal).toHaveAttribute('aria-valuenow', String(widthSetting + 5));
   await expect(vertical).toHaveAttribute('aria-valuenow', heightSetting!);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(horizontal).toBeHidden();

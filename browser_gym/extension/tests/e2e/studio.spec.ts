@@ -31,6 +31,8 @@ test('mobile pane navigation, stage selector and theme preserve the live answer'
   await page.goto('lab/?exercise=0059');
   const check = page.getByRole('button', { name: /^Check (?!log)/ });
   await expect(check).toBeEnabled({ timeout: 60_000 });
+  await expect(problemPane(page)).toBeHidden();
+  await page.getByRole('button', { name: 'Sidebar', exact: true }).click();
   const nav = page.getByRole('navigation', { name: 'Jump between panes' });
   await nav.getByRole('button', { name: '↓ Answer', exact: true }).click();
   await expect(answerPane(page)).toBeFocused();

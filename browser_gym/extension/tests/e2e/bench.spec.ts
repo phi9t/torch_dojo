@@ -152,21 +152,21 @@ test('the answer can take the whole page, and stays that way across reloads', as
   const normalHeight = (await answerEditor(page).boundingBox())!.height;
   expect(normalHeight).toBeGreaterThanOrEqual(200);
 
-  await page.getByRole('button', { name: 'Expand', exact: true }).click();
+  await page.getByRole('button', { name: 'Focus editor', exact: true }).click();
   await expect(problemPane(page)).toBeHidden();
   expect((await answerPane(page).boundingBox())!.width).toBeGreaterThan(1100);
   expect((await answerEditor(page).boundingBox())!.height).toBeGreaterThan(500);
 
   await page.reload();
   await expect(page.getByRole('button', { name: /^Check (?!log)/ })).toBeEnabled({ timeout: 60_000 });
-  await expect(page.getByRole('button', { name: 'Show problem' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Exit focus' })).toHaveAttribute('aria-pressed', 'true');
   await expect(problemPane(page)).toBeHidden();
 
   // ⌘/Ctrl+Shift+E brings the problem back.
   await answerEditor(page).click();
   await page.keyboard.press('ControlOrMeta+Shift+E');
   await expect(problemPane(page)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Expand', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Focus editor', exact: true })).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('⌘/Ctrl+Shift+Enter runs the answer and then the scratch cells', async ({ page }) => {
@@ -203,7 +203,7 @@ test('the scratch area explains itself and lists the keyboard shortcuts', async 
   await expect(shortcuts).toHaveAttribute('aria-expanded', 'true');
   const list = page.getByLabel('Keyboard shortcuts');
   await expect(list).toContainText('Run the answer, then each scratch cell');
-  await expect(list).toContainText('Expand the answer, or show the problem again');
+  await expect(list).toContainText('Focus the editor, or restore the previous layout');
   await shortcuts.click();
   await expect(list).toBeHidden();
 });

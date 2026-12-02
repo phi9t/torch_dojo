@@ -3,6 +3,7 @@ import type { NotebookPanel } from '@jupyterlab/notebook';
 import { MessageLoop } from '@lumino/messaging';
 import { Signal } from '@lumino/signaling';
 import { Panel, Widget } from '@lumino/widgets';
+import { BenchLayout } from './benchLayout';
 import { workspaceDivider } from './workspaceDivider';
 import { paneForCell, type Pane } from './cellPanes';
 import type { StageOrder } from './seals';
@@ -30,6 +31,7 @@ export interface DrillCard {
 
 export interface BenchOptions {
   exerciseId: string;
+  homeHref: string;
   title: string;
   topics: string[];
   stages: string[];
@@ -54,24 +56,6 @@ function readStoredTab(key: string): BenchTab | undefined {
     return TABS.some(tab => tab.id === value) ? value as BenchTab : undefined;
   } catch {
     return undefined;
-  }
-}
-
-const EXPANDED_KEY = 'torch-dojo-answer-expanded';
-
-function readExpanded(): boolean {
-  try {
-    return window.localStorage.getItem(EXPANDED_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-function storeExpanded(expanded: boolean): void {
-  try {
-    window.localStorage.setItem(EXPANDED_KEY, String(expanded));
-  } catch {
-    // Expanding still works for this page view without storage.
   }
 }
 
@@ -119,8 +103,6 @@ export class Bench extends Panel {
   readonly scratchToggle = document.createElement('button');
   /** Runs the answer and then the scratch cells. Placed by the caller, beside the scratch toggle. */
   readonly scratchRun = document.createElement('button');
-  /** Gives the answer the whole page beside the rail. */
-  readonly expandToggle = document.createElement('button');
   /** Says how scratch runs, shown while the scratch cells are open. Placed by the caller. */
   readonly scratchNote = document.createElement('p');
   /** Opens the list of keyboard shortcuts. Placed by the caller, beside Run scratch. */
@@ -149,8 +131,7 @@ export class Bench extends Panel {
   private answerView?: NotebookPanel;
   private tab: BenchTab;
   private scratchOpen = false;
-  private expanded = readExpanded();
-  private problemPane!: Panel;
+  readonly layoutControls: BenchLayout;
   private readonly stages: string[];
   private readonly stageOrder: StageOrder;
   private briefStages = { passed: new Set<string>(), current: '' };
@@ -175,9 +156,11 @@ export class Bench extends Panel {
     this.tab = readStoredTab(this.tabKey) ?? 'brief';
     if (!this.hasTab(this.tab)) this.tab = 'brief';
 
+    this.rail.id = 'dojo-workout-sidebar';
     this.rail.className = 'dojo-bench-rail';
     this.rail.setAttribute('aria-label', 'Workout');
-    this.addWidget(new Widget({ node: this.rail }));
+    const rail = new Widget({ node: this.rail });
+    this.addWidget(rail);
 
     const problem = new Panel();
     problem.addClass('dojo-bench-pane');
@@ -194,7 +177,6 @@ export class Bench extends Panel {
     this.repsWidget = new Widget({ node: this.repsPanel });
     problem.addWidget(this.repsWidget);
     this.addWidget(problem);
-    this.problemPane = problem;
 
     const answer = new Panel();
     answer.addClass('dojo-bench-pane');
@@ -206,22 +188,37 @@ export class Bench extends Panel {
     const answerLabel = document.createElement('div');
     answerLabel.className = 'dojo-answer-label';
     const answerTitle = document.createElement('h2');
-    answerTitle.textContent = 'Answer cell';
+    answerTitle.textContent = 'solution.py';
+    answerTitle.title = 'Python source submitted to the checker';
     this.setEditorLocked(true);
-    answerLabel.append(answerTitle, this.answerNote);
+    const workoutCaption = document.createElement('span');
+    workoutCaption.className = 'dojo-workout-caption';
+    workoutCaption.textContent = options.title;
+    answerLabel.append(answerTitle, this.answerNote, workoutCaption);
     this.answerActions.className = 'dojo-answer-actions';
-    this.expandToggle.type = 'button';
-    this.expandToggle.className = 'dojo-expand-toggle';
-    this.expandToggle.onclick = () => this.setExpanded(!this.expanded);
+    const emacs = document.createElement('button');
+    emacs.type = 'button';
+    emacs.className = 'dojo-editor-keymap';
+    emacs.textContent = 'Emacs keys';
+    emacs.title = 'Toggle Emacs editing shortcuts';
+    emacs.setAttribute('aria-pressed', String(emacsKeysEnabled()));
+    emacs.onclick = () => {
+      const enabled = emacs.getAttribute('aria-pressed') !== 'true';
+      setEmacsKeys(enabled);
+      emacs.setAttribute('aria-pressed', String(enabled));
+    };
     const backToProblem = document.createElement('button');
     backToProblem.type = 'button';
     backToProblem.className = 'dojo-narrow-jump';
     backToProblem.textContent = '↑ Problem';
     backToProblem.onclick = () => {
-      if (this.expanded) this.setExpanded(false);
+      this.layoutControls.showPane('description');
       this.jumpTo(problem.node);
     };
-    answerHeader.append(answerLabel, backToProblem, this.expandToggle, this.answerActions);
+    const editorTools = document.createElement('div');
+    editorTools.className = 'dojo-editor-tools';
+    editorTools.append(emacs, this.shortcutsToggle, backToProblem);
+    answerHeader.append(answerLabel, editorTools, this.answerActions, this.shortcutsPanel);
     answer.addWidget(new Widget({ node: answerHeader }));
     problem.id = 'dojo-problem-pane';
     answer.id = 'dojo-answer-pane';
@@ -238,10 +235,29 @@ export class Bench extends Panel {
     answer.addWidget(resultsPane);
     const problemDivider = workspaceDivider({
       axis: 'x', label: 'Resize problem and answer', first: problem.node,
-      second: answer.node, container: this.node, initial: 47
+      second: answer.node, container: this.node, initial: 39
     });
     this.addWidget(new Widget({ node: problemDivider }));
     this.addWidget(answer);
+
+    this.layoutControls = new BenchLayout(options.exerciseId, options.title, options.homeHref, (panes, focus) => {
+      rail.setHidden(!panes.sidebar);
+      problem.setHidden(!panes.description);
+      resultsPane.setHidden(!panes.results);
+      this.toggleClass('dojo-sidebar-folded', !panes.sidebar);
+      this.toggleClass('dojo-answer-expanded', !panes.description);
+      this.toggleClass('dojo-results-folded', !panes.results);
+      this.toggleClass('dojo-focus-editor', focus);
+    }, () => {
+      const notebook = this.answerView?.content;
+      if (!notebook || this.answerHost.node.inert) return;
+      const index = notebook.widgets.findIndex(cell => cellPane(cell) === 'answer');
+      if (index < 0) return;
+      notebook.activeCellIndex = index;
+      notebook.mode = 'edit';
+      notebook.activeCell?.editor?.focus();
+    });
+    this.insertWidget(0, new Widget({ node: this.layoutControls.node }));
 
     this.narrowNavigation.className = 'dojo-narrow-nav';
     this.narrowNavigation.setAttribute('aria-label', 'Jump between panes');
@@ -253,7 +269,7 @@ export class Bench extends Panel {
     jumpProblem.type = 'button';
     jumpProblem.textContent = '↓ Problem';
     jumpProblem.onclick = () => {
-      if (this.expanded) this.setExpanded(false);
+      this.layoutControls.showPane('description');
       this.jumpTo(problem.node);
     };
     this.narrowNavigation.append(jumpProblem, jumpAnswer);
@@ -295,17 +311,6 @@ export class Bench extends Panel {
       detail.textContent = shortcut.action;
       this.shortcutsPanel.append(term, detail);
     }
-    // Emacs keys are opt-in: they take over Ctrl+A (select all) and Ctrl+K in editors.
-    const emacsLabel = document.createElement('label');
-    emacsLabel.className = 'dojo-emacs-toggle';
-    const emacsBox = document.createElement('input');
-    emacsBox.type = 'checkbox';
-    emacsBox.id = 'torch-dojo-emacs-keys';
-    emacsBox.checked = emacsKeysEnabled();
-    emacsBox.onchange = () => setEmacsKeys(emacsBox.checked);
-    emacsLabel.append(emacsBox, ' Emacs keys in the editor: Ctrl+A/E/F/B/N/P/D/K/Y, Alt+F/B/D. ' +
-      'Ctrl+K then deletes to the end of the line inside an editor; the workout switcher still opens from outside it.');
-    this.shortcutsPanel.append(emacsLabel);
     this.shortcutsToggle.setAttribute('aria-controls', this.shortcutsPanel.id);
     this.shortcutsToggle.setAttribute('aria-expanded', 'false');
     this.shortcutsToggle.onclick = () => {
@@ -314,7 +319,7 @@ export class Bench extends Panel {
     };
     this.scratchRun.onclick = () => void this.runScratch();
     this.renderScratchToggle();
-    this.setExpanded(this.expanded);
+    this.layoutControls.render();
     this.setTabCount('drills', options.drills.length);
     this.showTab(this.tab);
   }
@@ -324,8 +329,9 @@ export class Bench extends Panel {
     this.problemHost.node.inert = locked;
     this.problemHost.node.setAttribute('aria-busy', String(locked));
     this.answerHost.node.inert = locked;
+    this.scratchRun.disabled = locked;
     this.answerHost.node.setAttribute('aria-busy', String(locked));
-    this.answerNote.textContent = locked ? 'Opening your rep…' : 'Python · Only this cell is checked.';
+    this.answerNote.textContent = locked ? 'Opening your rep…' : 'Checked Python cell';
   }
 
   private jumpTo(node: HTMLElement): void {
@@ -555,19 +561,8 @@ export class Bench extends Panel {
     this.scratchNote.hidden = !this.scratchOpen;
   }
 
-  /** Shows the answer across the whole page beside the rail, or beside the problem again. */
-  setExpanded(expanded: boolean): void {
-    this.expanded = expanded;
-    this.toggleClass('dojo-answer-expanded', expanded);
-    this.problemPane.setHidden(expanded);
-    this.expandToggle.setAttribute('aria-pressed', String(expanded));
-    this.expandToggle.textContent = expanded ? 'Show problem' : 'Expand';
-    this.expandToggle.title = withShortcut(expanded ? 'Show the problem beside the answer' : 'Give the answer the whole page', 'Mod+Shift+E');
-    storeExpanded(expanded);
-  }
-
-  toggleExpanded(): void {
-    this.setExpanded(!this.expanded);
+  toggleFocus(): void {
+    this.layoutControls.toggleFocus();
   }
 
   /**
@@ -576,12 +571,13 @@ export class Bench extends Panel {
    */
   async runScratch(): Promise<void> {
     const view = this.answerView;
-    if (!view) return;
+    if (!view || this.answerHost.node.inert) return;
     this.setScratchOpen(true);
-    await view.sessionContext.ready;
     const cells = view.content.widgets.filter((cell): cell is CodeCell =>
       cell instanceof CodeCell && (cellPane(cell) === 'answer' || cellPane(cell) === 'scratch'));
+    await view.sessionContext.ready;
     for (const cell of cells) {
+      if (this.answerHost.node.inert || view !== this.answerView || cell.isDisposed) break;
       const reply = await CodeCell.execute(cell, view.sessionContext);
       if (reply && reply.content.status !== 'ok') break;
     }

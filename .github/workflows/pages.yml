@@ -55,7 +55,7 @@ jobs:
           cd browser_gym/extension
           export DOJO_PREFIX="/$DOJO_REPO_NAME"
           export DOJO_CHROME_PATH="$(node -p "require('playwright').chromium.executablePath()")"
-          npx playwright test playground.spec.ts production_guide.spec.ts workspace_explorer.spec.ts
+          npx playwright test playground.spec.ts production_guide.spec.ts workspace_explorer.spec.ts editor_layout.spec.ts editor.spec.ts numpy_editor.spec.ts
       - uses: actions/upload-pages-artifact@v3
         with:
           path: browser_gym/dist
