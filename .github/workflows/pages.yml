@@ -29,10 +29,11 @@ jobs:
         run: make -C browser_gym setup
       - name: Test Python and TypeScript
         run: |
-          PYTHONPATH=. browser_gym/.venv/bin/python -m pytest browser_gym/tests browser_gym/labs/mlp/test_checks.py -q
+          PYTHONPATH=. browser_gym/.venv/bin/python -m pytest browser_gym/tests browser_gym/labs -q
           npm --prefix browser_gym/extension run typecheck
           npm --prefix browser_gym/extension test
           python -m unittest tests.test_fundamentals_site
+          node --test tests/arcade-math.mjs
       - name: Install browser for deployment checks
         working-directory: browser_gym/extension
         run: npx playwright install --with-deps chromium
@@ -52,10 +53,13 @@ jobs:
           curl --fail --retry 5 --retry-connrefused --retry-delay 1 "http://localhost:8000/$DOJO_REPO_NAME/lab/" > /dev/null
           node browser_gym/extension/tests/pages-smoke.cjs "http://localhost:8000/$DOJO_REPO_NAME/lab/"
           node browser_gym/extension/tests/fundamentals-smoke.cjs "http://localhost:8000/$DOJO_REPO_NAME/fundamentals/"
+          node browser_gym/extension/tests/arcade-smoke.cjs "http://localhost:8000/$DOJO_REPO_NAME/arcade/"
           cd browser_gym/extension
           export DOJO_PREFIX="/$DOJO_REPO_NAME"
           export DOJO_CHROME_PATH="$(node -p "require('playwright').chromium.executablePath()")"
-          npx playwright test playground.spec.ts production_guide.spec.ts workspace_explorer.spec.ts editor_layout.spec.ts editor.spec.ts numpy_editor.spec.ts
+          npx playwright test playground.spec.ts production_guide.spec.ts workspace_explorer.spec.ts editor_layout.spec.ts editor.spec.ts numpy_editor.spec.ts curriculum.spec.ts
+          npx playwright test home.spec.ts --grep "root links preserve"
+          npx playwright test numpy_workouts.spec.ts --grep "013[3-6] qualifies"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: browser_gym/dist

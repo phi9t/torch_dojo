@@ -44,6 +44,29 @@ WALKTHROUGHS = {
         ("keep =", "Choose the capacity pool", "Each expert can have its own budget, or experts on the same rank can contribute slots to a shared pool."),
         ("for pos in", "Spend slots in score order", "Visit higher scores first and decrement the matching pool for each admitted route. A stable sort preserves request order at ties."),
     ],
+    "0133": [
+        ("", "Undo a broadcast", "Sum contributions along extra leading axes and each singleton axis expanded during the forward pass."),
+        ("grads =", "Seed the output", "Allocate one gradient per tape node. The supplied upstream array determines which output combination to differentiate."),
+        ("for index", "Walk the tape backward", "Each stored operation sends its local gradient to its parents. Reused parents collect every contribution."),
+    ],
+    "0134": [
+        ("", "Check the batch dimensions", "Token and document IDs align with the first two axes of the logits."),
+        ("eligible =", "Find adjacent tokens", "A scored prediction stays inside one nonnegative document. A batch with no such pairs returns zero."),
+        ("labels =", "Gather shifted targets", "Time t predicts the token at t+1. Only the gathered IDs need to address the vocabulary."),
+        ("rows =", "Compute a stable mean loss", "Center each row before exponentiation. Average over all selected pairs across the batch."),
+        ("drows =", "Scatter the gradient back", "Subtract one at each target and divide by the same pair count. Unscored positions keep a zero gradient."),
+    ],
+    "0135": [
+        ("", "Route gradients to values", "Transpose the cached probabilities to accumulate each query’s contribution to the values. The other matrix product gives a gradient for each probability."),
+        ("center =", "Differentiate each softmax row", "Subtract the probability-weighted row mean. Multiplying by the probabilities automatically removes masked positions."),
+        ("dproducts =", "Differentiate the scaled dot product", "Divide by the square root of the head width before sending the score gradients into queries and keys."),
+    ],
+    "0136": [
+        ("", "Inspect the supplied primitives", "Normalization works along a token’s feature axis. Causal mixing splits the channels, attends to visible keys, and rejoins the heads."),
+        ("norm =", "Build the attention branch", "Project the same normalized states into queries, keys and values."),
+        ("h =", "Update the residual stream", "Project the mixed heads back into the model channels and add the original input."),
+        ("hidden =", "Apply the tokenwise network", "Normalize the updated residual, expand the channels, apply ReLU, and project back before the second skip connection."),
+    ],
 }
 
 

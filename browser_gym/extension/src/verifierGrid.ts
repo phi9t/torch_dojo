@@ -128,6 +128,8 @@ export class VerifierGrid {
     const caption = element('p', 'dojo-case-caption', stale ? 'Your answer has changed. Check it again when you’re ready; these results are from the earlier version.'
       : this.order === 'independent' && result.status === 'passed' && result.owned_checkpoint_passed === false
         ? 'The checks passed with a reference implementation for this checkpoint. Remove its override and pass with your own implementation to earn the seal.'
+      : this.order === 'independent' && result.status === 'passed'
+        ? 'This checkpoint passed. Choose another checkpoint to try a different component.'
       : count('fail') ? 'Start with one failing check. Inspect its example below, try it in scratch, then revise your answer.'
       : result.status === 'passed' ? (count('locked')
         ? 'This stage passed. Explore a passing example, or choose the next stage when you’re ready.'

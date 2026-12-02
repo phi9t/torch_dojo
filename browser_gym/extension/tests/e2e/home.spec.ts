@@ -37,10 +37,22 @@ function home(page: Page) {
   return page.getByRole('region', { name: 'Workouts', exact: true });
 }
 
-test('the site root opens a home page of every workout, grouped by topic', async ({ page }) => {
+test('root links preserve the workout, production view, challenge variant and fragment', async ({ page }) => {
+  // Jupyter may replace the URL once it initializes single-document mode.
+  await Promise.all([
+    page.waitForURL(/\/lab\/\?exercise=0135&view=production#practice$/, { waitUntil: 'commit' }),
+    page.goto('./?exercise=0135&view=production#practice', { waitUntil: 'commit' })
+  ]);
+  await expect(page.getByRole('dialog', { name: 'Production guide' })).toBeVisible({ timeout: 60_000 });
+
+  await page.goto('./?challenge=next-token&v=2#round');
+  await expect(page).toHaveURL(/\/arcade\/\?challenge=next-token&v=2#round$/);
+  await expect(page.getByRole('heading', { name: 'Shift the target' })).toBeVisible();
+});
+
+test('the coding library opens every workout, grouped by topic', async ({ page }) => {
   await seedReps(page, [seededRep('0059', daysAgo(3), 252)]);
-  // The site root, under any Pages prefix in the base URL.
-  await page.goto('./');
+  await page.goto('lab/');
   await expect(home(page)).toBeVisible({ timeout: 60_000 });
   await expect(page).not.toHaveURL(/exercise=/);
   for (const topic of ['Training', 'Evaluation', 'Geometry', 'Sensors']) {

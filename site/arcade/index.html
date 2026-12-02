@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142325">
+  <meta name="description" content="Play short tensor, gradient and language-model challenges in the Torch Dojo Fundamentals Arcade.">
+  <title>Fundamentals Arcade · Torch Dojo</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b8f1cf'/%3E%3Ctext x='7' y='25' font-size='26' fill='%23142325'%3Eλ%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./arcade.css">
+  <script type="module" src="./arcade.js"></script>
+</head>
+<body>
+  <a class="skip" href="#round">Skip to challenge</a>
+  <header class="topbar">
+    <div class="bar-inner">
+      <a class="brand" href="../lab/"><span aria-hidden="true">λ</span> Torch Dojo</a>
+      <nav aria-label="Practice areas">
+        <a aria-current="page" href="./">Arcade</a>
+        <a href="../workshop/">Workshop</a>
+        <a href="../lab/?exercise=microgpt">Modeling Lab</a>
+      </nav>
+      <button type="button" id="theme" aria-label="Switch color theme" title="Switch color theme">◐</button>
+    </div>
+  </header>
+  <main>
+    <div class="page-head">
+      <div><h1>Fundamentals <em>Arcade</em></h1><p>Short rounds in tensors, gradients and language modeling.</p></div>
+      <a href="#shelf" class="shelf-jump">Browse challenges ↓</a>
+    </div>
+    <noscript>Enable JavaScript to play these interactive challenges.</noscript>
+    <div class="workspace">
+      <section class="challenge" id="round" aria-labelledby="challenge-title" tabindex="-1">
+        <div class="round-header">
+          <span class="topic" id="topic"></span>
+          <button type="button" id="variant" title="Replay this challenge with different inputs"><span aria-hidden="true">⟳</span> New example</button>
+        </div>
+        <h2 id="challenge-title" tabindex="-1"></h2>
+        <p id="prompt"></p>
+        <div class="blackboard">
+          <div id="board"></div>
+          <pre><code id="code"></code></pre>
+        </div>
+        <form id="answer-form" aria-label="Your prediction">
+          <div id="answers"></div>
+        </form>
+        <div id="feedback" role="status" aria-live="polite" aria-atomic="true"></div>
+        <div class="round-actions">
+          <button type="button" id="next">Next challenge <span aria-hidden="true">→</span></button>
+          <a href="../workshop/" id="related">Open related workout ↗</a>
+        </div>
+      </section>
+      <aside id="shelf" aria-labelledby="shelf-title" tabindex="-1">
+        <div class="shelf-header"><h2 id="shelf-title">Challenge shelf</h2><p id="score"></p><progress id="progress" value="0" max="18" aria-label="Challenges solved"></progress></div>
+        <div id="decks"></div>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

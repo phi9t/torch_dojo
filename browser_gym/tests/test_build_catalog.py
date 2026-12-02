@@ -142,6 +142,7 @@ def test_default_catalog_includes_qualified_exercises(tmp_path):
         "0100",
         "0094",
         "0080",
+        "0133", "0134", "0135", "0136", "microgpt",
     ]
 
 
