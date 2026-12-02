@@ -18,17 +18,17 @@
   color: var(--dojo-tok-number);
   font-weight: 600;
 }
-.dojo-browser-gym .cm-editor .cm-tooltip.dojo-completion-menu,
-.dojo-browser-gym .cm-editor .cm-tooltip.cm-completionInfo {
+.dojo-browser-gym .cm-tooltip.cm-tooltip-autocomplete.dojo-completion-menu,
+.dojo-browser-gym .dojo-completion-menu .cm-tooltip.cm-completionInfo {
   color: var(--dojo-fg);
   background: var(--dojo-surface);
   border: 1px solid var(--dojo-rule);
   border-radius: 7px;
   box-shadow: var(--dojo-shadow);
 }
-.dojo-browser-gym .cm-editor .dojo-completion-menu > ul { border-radius: inherit; }
-.dojo-browser-gym .cm-editor .dojo-completion-menu > ul > li { padding: 4px 8px; }
-.dojo-browser-gym .cm-editor .dojo-completion-menu > ul > li[aria-selected] {
+.dojo-browser-gym .cm-tooltip.cm-tooltip-autocomplete.dojo-completion-menu > ul { border-radius: inherit; }
+.dojo-browser-gym .cm-tooltip.cm-tooltip-autocomplete.dojo-completion-menu > ul > li { padding: 4px 8px; }
+.dojo-browser-gym .cm-tooltip.cm-tooltip-autocomplete.dojo-completion-menu > ul > li[aria-selected] {
   color: var(--dojo-on-accent);
   background: var(--dojo-accent);
 }

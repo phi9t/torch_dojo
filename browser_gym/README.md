@@ -50,7 +50,7 @@ or side panels are shown; `jupyter-lite.json` disables them (ADR 0003).
 
 ### The Bench
 
-Each workout opens on the Bench. Use **Sidebar**, **Description**, and **Results** in the top bar to fold each pane independently. **Focus editor** hides all three and puts the cursor in your answer. **Exit focus** restores your previous layout. The Torch Dojo wordmark returns to all workouts.
+Each workout opens on the Bench. Use **Sidebar**, **Description**, and **Results** in the top bar to fold each pane independently. **Focus editor** hides all three and puts the cursor in your answer. **Exit focus** restores your previous layout. With Results folded, its button reports the latest check and flags edits made since that check. The Torch Dojo wordmark returns to all workouts.
 
 - **Side rail:** The stage seals (the lab's
   checkpoints), this rep's active-time timer, the rep summary, the kernel

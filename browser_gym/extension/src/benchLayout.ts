@@ -1,3 +1,4 @@
+import type { CheckReceipt } from './attempts';
 import { withShortcut } from './shortcuts';
 
 type Pane = 'sidebar' | 'description' | 'results';
@@ -41,6 +42,10 @@ export class BenchLayout {
   private state = initialLayout();
   private readonly buttons = new Map<Pane, HTMLButtonElement>();
   private readonly focus = control('Focus editor', 'focus');
+  private readonly badge = document.createElement('span');
+  private readonly announcement = document.createElement('span');
+  private resultLabel = '';
+  private resultDetail = '';
 
   constructor(
     id: string, title: string, homeHref: string,
@@ -76,6 +81,15 @@ export class BenchLayout {
       this.buttons.set(key, button);
       controls.append(button);
     }
+    const resultsButton = this.buttons.get('results')!;
+    this.badge.className = 'dojo-check-badge';
+    this.badge.setAttribute('aria-hidden', 'true');
+    this.announcement.id = 'dojo-last-check';
+    this.announcement.className = 'dojo-check-announcement';
+    this.announcement.setAttribute('role', 'status');
+    resultsButton.setAttribute('aria-describedby', this.announcement.id);
+    resultsButton.append(this.badge);
+    controls.append(this.announcement);
     this.focus.classList.add('dojo-focus-control');
     this.focus.onclick = () => this.toggleFocus();
     this.node.append(home, crumb, controls, this.focus);
@@ -100,8 +114,29 @@ export class BenchLayout {
     this.save();
   }
 
-  showDescription(): void {
-    if (!this.visible.description) this.togglePane('description');
+  showPane(key: Pane): void {
+    if (!this.visible[key]) this.togglePane(key);
+  }
+
+  setCheckStatus(status?: CheckReceipt['status'] | 'checking', stage = '', earlier = false): void {
+    const labels = { passed: 'Passed', failed: 'Failed', timeout: 'Timed out', stopped: 'Stopped', checking: 'Checking' };
+    const label = status ? labels[status] : '';
+    this.resultLabel = earlier && label ? `${label} · edited` : label;
+    this.resultDetail = status === 'checking' ? `Checking ${stage.toLowerCase()}…`
+      : status ? `${stage ? stage + ' ' : ''}check ${label.toLowerCase()}.${earlier ? ' The answer has changed since this check.' : ''}`
+        : '';
+    this.badge.dataset.status = status ?? '';
+    this.renderBadge();
+  }
+
+  private renderBadge(): void {
+    const show = !this.visible.results && Boolean(this.resultLabel);
+    this.badge.hidden = !show;
+    if (this.badge.textContent !== this.resultLabel) this.badge.textContent = this.resultLabel;
+    const announced = show ? this.resultDetail : '';
+    if (this.announcement.textContent !== announced) this.announcement.textContent = announced;
+    this.buttons.get('results')!.title = this.visible.results ? 'Hide results'
+      : announced ? 'Show results · ' + announced : 'Show results';
   }
 
   toggleFocus(): void {
@@ -121,6 +156,7 @@ export class BenchLayout {
     this.focus.lastElementChild!.textContent = label;
     this.focus.setAttribute('aria-pressed', String(this.state.focus));
     this.focus.title = withShortcut(label, 'Mod+Shift+E');
+    this.renderBadge();
     this.apply(panes, this.state.focus);
   }
 }

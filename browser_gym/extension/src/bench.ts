@@ -131,7 +131,7 @@ export class Bench extends Panel {
   private answerView?: NotebookPanel;
   private tab: BenchTab;
   private scratchOpen = false;
-  private readonly layoutControls: BenchLayout;
+  readonly layoutControls: BenchLayout;
   private readonly stages: string[];
   private readonly stageOrder: StageOrder;
   private briefStages = { passed: new Set<string>(), current: '' };
@@ -212,7 +212,7 @@ export class Bench extends Panel {
     backToProblem.className = 'dojo-narrow-jump';
     backToProblem.textContent = '↑ Problem';
     backToProblem.onclick = () => {
-      this.layoutControls.showDescription();
+      this.layoutControls.showPane('description');
       this.jumpTo(problem.node);
     };
     const editorTools = document.createElement('div');
@@ -269,7 +269,7 @@ export class Bench extends Panel {
     jumpProblem.type = 'button';
     jumpProblem.textContent = '↓ Problem';
     jumpProblem.onclick = () => {
-      this.layoutControls.showDescription();
+      this.layoutControls.showPane('description');
       this.jumpTo(problem.node);
     };
     this.narrowNavigation.append(jumpProblem, jumpAnswer);
@@ -329,6 +329,7 @@ export class Bench extends Panel {
     this.problemHost.node.inert = locked;
     this.problemHost.node.setAttribute('aria-busy', String(locked));
     this.answerHost.node.inert = locked;
+    this.scratchRun.disabled = locked;
     this.answerHost.node.setAttribute('aria-busy', String(locked));
     this.answerNote.textContent = locked ? 'Opening your rep…' : 'Checked Python cell';
   }
@@ -570,12 +571,13 @@ export class Bench extends Panel {
    */
   async runScratch(): Promise<void> {
     const view = this.answerView;
-    if (!view) return;
+    if (!view || this.answerHost.node.inert) return;
     this.setScratchOpen(true);
-    await view.sessionContext.ready;
     const cells = view.content.widgets.filter((cell): cell is CodeCell =>
       cell instanceof CodeCell && (cellPane(cell) === 'answer' || cellPane(cell) === 'scratch'));
+    await view.sessionContext.ready;
     for (const cell of cells) {
+      if (this.answerHost.node.inert || view !== this.answerView || cell.isDisposed) break;
       const reply = await CodeCell.execute(cell, view.sessionContext);
       if (reply && reply.content.status !== 'ok') break;
     }
