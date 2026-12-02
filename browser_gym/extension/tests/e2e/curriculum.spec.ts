@@ -14,7 +14,10 @@ test('the lightweight entry leads through the workshop to a working decoder', as
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('link', { name: 'Open MicroGPT' }).click();
   await expect(page.getByLabel('Check stage')).toHaveValue('shift', { timeout: 90_000 });
+  const description = page.getByRole('button', { name: 'Description', exact: true });
+  await expect(description).toHaveAttribute('aria-expanded', 'false');
   await page.setViewportSize({ width: 1280, height: 850 });
+  await description.click();
   const explorer = await runExplorePanel(page);
   await expect(explorer).toContainText('After 40 updates', { timeout: 90_000 });
   await expect(explorer.getByRole('img', { name: 'Mean training loss over 40 updates' })).toBeVisible();

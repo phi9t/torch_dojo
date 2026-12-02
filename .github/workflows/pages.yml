@@ -33,6 +33,7 @@ jobs:
           npm --prefix browser_gym/extension run typecheck
           npm --prefix browser_gym/extension test
           python -m unittest tests.test_fundamentals_site
+          node --test tests/arcade-math.mjs
       - name: Install browser for deployment checks
         working-directory: browser_gym/extension
         run: npx playwright install --with-deps chromium
@@ -57,6 +58,7 @@ jobs:
           export DOJO_PREFIX="/$DOJO_REPO_NAME"
           export DOJO_CHROME_PATH="$(node -p "require('playwright').chromium.executablePath()")"
           npx playwright test playground.spec.ts production_guide.spec.ts workspace_explorer.spec.ts editor_layout.spec.ts editor.spec.ts numpy_editor.spec.ts curriculum.spec.ts
+          npx playwright test home.spec.ts --grep "root links preserve"
           npx playwright test numpy_workouts.spec.ts --grep "013[3-6] qualifies"
       - uses: actions/upload-pages-artifact@v3
         with:

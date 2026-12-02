@@ -6,11 +6,12 @@
   <title>Torch Dojo</title>
   <script id="jupyter-config-data" type="application/json" data-jupyter-lite-root=".">{}</script>
   <script type="module">
-    if (location.search || location.hash) {
-      await import('./config-utils.js');
-    } else {
-      location.replace(new URL('arcade/', document.baseURI));
-    }
+    const incoming = new URL(location.href);
+    const opensArcade = incoming.searchParams.has('challenge') || (!incoming.search && !incoming.hash);
+    const destination = new URL(opensArcade ? 'arcade/' : 'lab/', document.baseURI);
+    destination.search = incoming.search;
+    destination.hash = incoming.hash;
+    location.replace(destination);
   </script>
 </head>
 <body>

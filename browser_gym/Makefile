@@ -33,6 +33,7 @@ serve:
 	$(PYTHON) -m http.server 8000 --directory dist
 
 test:
+	node --test ../tests/arcade-math.mjs
 	PYTHONPATH=.. $(PYTHON) -m pytest tests labs -q
 	npm --prefix extension run typecheck
 	npm --prefix extension test

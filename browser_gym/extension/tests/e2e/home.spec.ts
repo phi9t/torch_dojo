@@ -37,6 +37,16 @@ function home(page: Page) {
   return page.getByRole('region', { name: 'Workouts', exact: true });
 }
 
+test('root links preserve the workout, production view, challenge variant and fragment', async ({ page }) => {
+  await page.goto('./?exercise=0135&view=production#practice');
+  await expect(page).toHaveURL(/\/lab\/\?exercise=0135&view=production#practice$/);
+  await expect(page.getByRole('dialog', { name: 'Production guide' })).toBeVisible({ timeout: 60_000 });
+
+  await page.goto('./?challenge=next-token&v=2#round');
+  await expect(page).toHaveURL(/\/arcade\/\?challenge=next-token&v=2#round$/);
+  await expect(page.getByRole('heading', { name: 'Shift the target' })).toBeVisible();
+});
+
 test('the coding library opens every workout, grouped by topic', async ({ page }) => {
   await seedReps(page, [seededRep('0059', daysAgo(3), 252)]);
   await page.goto('lab/');
