@@ -321,6 +321,8 @@ export class Bench extends Panel {
 
   /** Prevent typing into a transient notebook while the user's rep is being restored. */
   setEditorLocked(locked: boolean): void {
+    this.problemHost.node.inert = locked;
+    this.problemHost.node.setAttribute('aria-busy', String(locked));
     this.answerHost.node.inert = locked;
     this.answerHost.node.setAttribute('aria-busy', String(locked));
     this.answerNote.textContent = locked ? 'Opening your rep…' : 'Python · Only this cell is checked.';

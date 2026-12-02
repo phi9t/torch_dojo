@@ -1,6 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import { replaceAnswer } from './bench';
 
+/** Traceback line numbers address the full program compiled by the worker. */
+async function checkerLine(page: Page, statement: string): Promise<number> {
+  const response = await page.request.get('gym-assets/checkers/0068_interval_union.json');
+  expect(response.ok()).toBe(true);
+  const { program } = await response.json() as { program: string };
+  const index = program.split('\n').findIndex(line => line.trim() === statement);
+  expect(index).toBeGreaterThanOrEqual(0);
+  return index + 1;
+}
+
 async function checkBaseline(page: Page, answer: string) {
   await page.goto('lab/?exercise=0068');
   await expect(page.getByRole('button', { name: /^Check (?!log)/ })).toBeEnabled({ timeout: 60_000 });
@@ -15,8 +25,10 @@ test('a failed assertion shows the check line, the failing example and the check
   const detail = await checkBaseline(page, 'import numpy as np\n\ndef interval_union(intervals):\n    return float(sum(hi - lo for lo, hi in intervals))\n');
   await expect(detail).toContainText('AssertionError: the highlighted assertion was false');
   const where = detail.getByRole('region', { name: 'Where it failed' });
-  await expect(where).toContainText('In the check verify_baseline_overlap_and_touching, line 3');
-  await expect(where.getByLabel(/^Failing line 3: assert interval_union\(x\) == 5\.0$/)).toBeVisible();
+  const assertion = 'assert interval_union(x) == 5.0';
+  const line = await checkerLine(page, assertion);
+  await expect(where).toContainText(`In the check verify_baseline_overlap_and_touching, line ${line}`);
+  await expect(where.getByLabel(`Failing line ${line}: ${assertion}`, { exact: true })).toBeVisible();
 
   const example = detail.getByRole('region', { name: 'The failing example' });
   await expect(example).toContainText('[[0, 2], [1, 3], [3, 5]]');
@@ -47,7 +59,8 @@ test('an answer that raises shows its own line first, then the check that called
   await expect(detail).toContainText('IndexError');
   const where = detail.getByRole('region', { name: 'Where it failed' });
   const labels = await where.locator('figcaption').allInnerTexts();
-  expect(labels).toEqual(['In your answer, line 5 (interval_union)', 'In the check verify_baseline_empty_and_nested, line 2']);
+  const line = await checkerLine(page, 'assert interval_union(np.empty((0, 2))) == 0.0');
+  expect(labels).toEqual(['In your answer, line 5 (interval_union)', `In the check verify_baseline_empty_and_nested, line ${line}`]);
   await expect(where.getByLabel(/^Failing line 5: start, end = ordered\[0\]$/)).toBeVisible();
   await expect(detail.getByRole('region', { name: 'The failing example' })).toContainText('(0, 2)');
 });
