@@ -22,8 +22,8 @@ def flash_attention(Q, K, V, block_size=32):
     # Keep the chosen accumulation dtype even when called from an AMP region.
     with torch.autocast(Q.device.type, enabled=False):
         if sq == 0:
-            # The empty matmuls preserve the gradient connection to all three inputs.
-            return (Q @ K.transpose(-2, -1)) @ V
+            # Empty sums link Q and K to the result without launching a matmul.
+            return V[:, :0] + Q.sum() + K[:, :0].sum()
         accum_dtype = torch.float32 if Q.dtype in (torch.float16, torch.bfloat16) else Q.dtype
         chunks = []
         for i in range(0, sq, block_size):
@@ -35,11 +35,14 @@ def flash_attention(Q, K, V, block_size=32):
             for j in range(0, sk, block_size):
                 k = K[:, j:j+block_size].to(accum_dtype)
                 v = V[:, j:j+block_size].to(accum_dtype)
-                scores = q @ k.transpose(-2, -1) / math.sqrt(d)
+                kt = k.transpose(-2, -1)
+                # A length-one contraction is just a broadcast product.
+                scores = q * kt if d == 1 else (q @ kt) / math.sqrt(d)
                 next_m = torch.maximum(m, scores.max(-1, keepdim=True).values)
                 correction = torch.exp(m - next_m)
                 e = torch.exp(scores - next_m)
-                weighted = weighted * correction + e @ v
+                tile_sum = e * v if k.shape[1] == 1 else e @ v
+                weighted = weighted * correction + tile_sum
                 mass = mass * correction + e.sum(-1, keepdim=True)
                 m = next_m
             chunks.append((weighted / mass).to(V.dtype))
@@ -133,6 +136,22 @@ def verify_production_autocast_preserves_score_precision(flash_attention):
     with torch.autocast("cpu", dtype=torch.bfloat16):
         got = flash_attention(q, k, v, 1)
     torch.testing.assert_close(got, expected, rtol=3e-3, atol=0)
+
+
+def verify_production_single_feature_tile_gradients(flash_attention):
+    torch.manual_seed(29)
+    q = torch.randn(2, 3, 1, dtype=torch.float64, requires_grad=True)
+    k = torch.randn(2, 5, 1, dtype=q.dtype, requires_grad=True)
+    v = torch.randn(2, 5, 2, dtype=q.dtype, requires_grad=True)
+    weights = torch.softmax(q * k.transpose(-2, -1), dim=-1)
+    expected = (weights.unsqueeze(-1) * v.unsqueeze(1)).sum(dim=2)
+    upstream = torch.randn_like(expected)
+    dense_grads = torch.autograd.grad(expected, (q, k, v), upstream)
+    for block in (1, 4):
+        got = flash_attention(q, k, v, block)
+        torch.testing.assert_close(got, expected, atol=1e-11, rtol=1e-10)
+        for actual, dense in zip(torch.autograd.grad(got, (q, k, v), upstream), dense_grads):
+            torch.testing.assert_close(actual, dense, atol=1e-11, rtol=1e-10)
 
 
 def verify_production_empty_query_backward(flash_attention):
