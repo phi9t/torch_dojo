@@ -40,7 +40,7 @@ check('0040_linear_regression_eval.py', stage='followup')
 
 # %%
 # Production: ill conditioning makes inversion of X.T@X fragile because
-# it squares the condition number. Prefer torch.linalg.lstsq. Reject empty,
+# it squares the condition number. Use a rank-revealing least-squares solve or SVD. Reject empty,
 # nonfinite, or incompatible data; training requires positive finite lr and
 # nonnegative integer steps. At zero GD steps, return the zero initializer.
 check('0040_linear_regression_eval.py', stage='production')
