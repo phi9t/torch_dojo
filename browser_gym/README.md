@@ -30,7 +30,9 @@ make -C browser_gym build
 make -C browser_gym serve
 ```
 
-Open `http://localhost:8000/lab/` for the home page. It lists every workout
+Open `http://localhost:8000/lab/` for the home page. The practice studio shows your practiced-workout count, a suggested next rep,
+and motif review above a searchable library. Filter by topic or practice history;
+clear filters to restore the complete catalog. It lists every workout
 grouped by topic with your best time,
 rep count, highest stage passed and how long since your last rep. **Next up**
 suggests the workout you have gone longest without: one you have never repped
@@ -64,7 +66,10 @@ Each workout opens on the Bench, one focus at a time:
   answer and then the scratch cells. **Expand** gives the answer the whole page
   beside the rail (remembered across workouts).
 
-Below 1100px the rail, problem and answer stack into one column.
+Below 1100px the rail, problem and answer stack into one column. Use **↓ Answer**
+and **↑ Problem** to jump directly between panes without remounting the editor
+or losing the current code. The rail also includes a clickable **Find workout**
+control for the same keyboard switcher.
 
 For dojo workouts, checks start at the baseline stage and the stage menu adds
 follow-up and production verifiers cumulatively (ADR 0002). For the MLP lab, the

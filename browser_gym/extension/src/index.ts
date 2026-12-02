@@ -168,7 +168,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     }
     const statsFor = (item: CatalogEntry) => workoutStats(repsByWorkout.get(item.id) ?? [], stagesOf(item), item.stage_order ?? 'cumulative');
     const summaries = catalog.map(item => ({ id: item.id, title: item.title, topics: item.concepts ?? [], lastRepAt: statsFor(item).lastRepAt }));
-    new WorkoutSwitcher(summaries, id => { window.location.href = exerciseHref(id); });
+    const switcher = new WorkoutSwitcher(summaries, id => { window.location.href = exerciseHref(id); });
 
     const requested = new URLSearchParams(window.location.search).get('exercise');
     if (!requested) {
@@ -185,11 +185,11 @@ const plugin: JupyterFrontEndPlugin<void> = {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const motifs: Motif[] = await response.json();
         const panel = new MotifPanel(motifs, new Map(catalog.map(item => [item.id, { title: item.title, href: exerciseHref(item.id) }])));
-        home.node.querySelector('.dojo-home-header')!.after(panel.node);
+        home.node.querySelector('.dojo-home-featured')!.append(panel.node);
       } catch (error) {
         const notice = document.createElement('p');
         notice.textContent = 'Motif reviews are unavailable. Reload to try again; workouts are ready below.';
-        home.node.querySelector('.dojo-home-header')!.after(notice);
+        home.node.querySelector('.dojo-home-featured')!.append(notice);
         console.warn('Motif reviews unavailable', error);
       }
       app.shell.add(home, 'main');
@@ -1315,6 +1315,12 @@ const plugin: JupyterFrontEndPlugin<void> = {
     brand.className = 'dojo-eyebrow dojo-home-link';
     brand.href = homeHref;
     brand.textContent = '← All workouts';
+    const findWorkout = document.createElement('button');
+    findWorkout.type = 'button';
+    findWorkout.className = 'dojo-find-workout';
+    findWorkout.textContent = 'Find workout';
+    findWorkout.title = withShortcut('Find a workout by name or concept', 'Mod+K');
+    findWorkout.onclick = () => switcher.show();
     const navigation = document.createElement('button');
     navigation.textContent = 'Learning path';
     navigation.setAttribute('aria-controls', pathSection.id);
@@ -1329,7 +1335,19 @@ const plugin: JupyterFrontEndPlugin<void> = {
     railControls.id = 'torch-dojo-notebook-controls';
     railControls.className = 'dojo-rail-controls';
     railControls.append(navigation, open, kernelActions, theme.node);
-    bench.rail.append(brand, timer.node, seals.node, repSummary, railControls, pathSection);
+    const railHeading = document.createElement('h2');
+    railHeading.className = 'dojo-rail-heading';
+    railHeading.textContent = 'This rep';
+    const progressHeading = document.createElement('h2');
+    progressHeading.className = 'dojo-rail-heading';
+    progressHeading.textContent = stageOrder === 'independent' ? 'Checkpoints' : 'Stages';
+    const railTop = document.createElement('div');
+    railTop.className = 'dojo-rail-top';
+    railTop.append(brand, findWorkout);
+    const railProgress = document.createElement('div');
+    railProgress.className = 'dojo-rail-progress';
+    railProgress.append(railHeading, timer.node, progressHeading, seals.node, repSummary);
+    bench.rail.append(railTop, railProgress, bench.narrowNavigation, railControls, pathSection);
 
     // Answer pane header: Run, the stage to check, Check and Stop.
     stageLabel.classList.add('dojo-stage-label');
@@ -1392,7 +1410,14 @@ const plugin: JupyterFrontEndPlugin<void> = {
     const scratchControls = document.createElement('div');
     scratchControls.className = 'dojo-action-row dojo-scratch-controls';
     scratchControls.append(bench.scratchToggle, bench.scratchRun, bench.shortcutsToggle);
-    panel.append(grid.node, readout, feedbackSection, helpSection, scratchControls, bench.scratchNote, bench.shortcutsPanel);
+    const resultsHeader = document.createElement('div');
+    resultsHeader.className = 'dojo-results-header';
+    const resultsTitle = document.createElement('h3');
+    resultsTitle.textContent = 'Test results';
+    const resultsNote = document.createElement('span');
+    resultsNote.textContent = 'Fresh Python worker';
+    resultsHeader.append(resultsTitle, resultsNote);
+    panel.append(resultsHeader, grid.node, readout, feedbackSection, helpSection, scratchControls, bench.scratchNote, bench.shortcutsPanel);
     setAttemptTransitionControlsDisabled(true);
 
     // Bench shortcuts. The selectors are more specific than the notebook's own

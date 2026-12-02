@@ -12,7 +12,7 @@ export default defineConfig({
     // Specs navigate relative to this, so they also run under a Pages prefix.
     baseURL: `http://localhost:${port}${prefix}/`,
     browserName: 'chromium',
-    launchOptions: { executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }
+    launchOptions: { executablePath: process.env.DOJO_CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] }
   },
   webServer: {
     command: `../.venv/bin/python -m http.server ${port} --directory ../dist`,
