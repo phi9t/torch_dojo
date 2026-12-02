@@ -16,6 +16,7 @@ from pathlib import Path
 # Also support `python build_catalog.py` from the standalone browser directory.
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from browser_gym.reference_steps import reference_steps
 from torch_judge.review import motifs
 from torch_judge.scripts import TaggedScript, script_cells as _cells
 
@@ -775,6 +776,7 @@ def _build_dojo_exercise(root: Path, out: Path, exercise_id: str, base_url: str)
             "allowed_helpers": metadata["allowed_helpers"],
             "concepts": metadata.get("concepts", []),
             "solution": reference_solution,
+            "reference_steps": reference_steps(exercise_id, reference_solution),
             **({"brief": sections} if sections else {}),
             **({"drills": drill_cards} if drill_cards else {})}
 
@@ -878,6 +880,7 @@ def build(root: Path, out: Path, ids: list[str], *, base_url: str = "/") -> list
     if not re.fullmatch(r"/(?:[A-Za-z0-9_-]+/)*", base_url):
         raise ValueError("base_url must be an absolute directory path with a trailing slash")
     out.mkdir(parents=True, exist_ok=True)
+    production_cases = json.loads(Path(__file__).with_name("production_cases.json").read_text())
     entries = []
     for exercise_id in ids:
         if exercise_id == "mlp":
@@ -885,7 +888,10 @@ def build(root: Path, out: Path, ids: list[str], *, base_url: str = "/") -> list
             continue
         if exercise_id not in QUALIFIED_DOJO_EXERCISES:
             raise ValueError(f"{exercise_id}: browser lesson is not yet qualified")
-        entries.append(_build_dojo_exercise(root, out, exercise_id, base_url))
+        entry = _build_dojo_exercise(root, out, exercise_id, base_url)
+        if exercise_id in production_cases:
+            entry["production_case"] = production_cases[exercise_id]
+        entries.append(entry)
     _attach_learning_path(entries)
     (out / "motifs.json").write_text(json.dumps(motifs(), indent=2) + "\n")
     (out / "catalog.json").write_text(json.dumps(entries, indent=2) + "\n")

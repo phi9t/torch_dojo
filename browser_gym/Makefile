@@ -22,6 +22,8 @@ build:
 	cp -R build/lessons dist/gym-assets/
 	cp build/catalog.json build/motifs.json dist/gym-assets/
 	cp check_runtime.py checker-worker.js dist/gym-assets/
+	mkdir -p dist/fundamentals
+	cp ../site/fundamentals/index.html dist/fundamentals/
 
 offline-build:
 	$(PYTHON) offline_build.py

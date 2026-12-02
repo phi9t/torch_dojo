@@ -30,7 +30,13 @@ make -C browser_gym build
 make -C browser_gym serve
 ```
 
-Open `http://localhost:8000/lab/` for the home page. The practice studio shows your practiced-workout count, a suggested next rep,
+Open `http://localhost:8000/lab/` for the attention mixer. Change the token scores, masks and temperature, try a color challenge, or compare naïve and stable softmax on extreme scores. Learning paths connect each visual lesson to an implementation workout and its production guide.
+
+Open **Explore production** on a staged workout for one concrete edge case. Make a prediction, inspect the actual checker, or reveal the reference walkthrough. **Practice this stage** selects the cumulative production checks. A guide can be linked directly with `?exercise=0059&view=production`.
+
+In a workout, drag the dividers to size the problem, editor and results. The arrow keys resize a focused divider and Enter restores its default. Open **Inspect tensors** on a captured example to inspect individual coordinates, shapes, dtypes and byte strides, or jump between exact differences in comparable outputs.
+
+The practice studio shows your practiced-workout count, a suggested next rep,
 and motif review above a searchable library. Filter by topic or practice history;
 clear filters to restore the complete catalog. It lists every workout
 grouped by topic with your best time,

@@ -283,6 +283,9 @@ def _build_site(paths: Paths) -> None:
 
 
 def _copy_gym_assets(paths: Paths) -> None:
+    fundamentals = paths.dist / "fundamentals"
+    fundamentals.mkdir(exist_ok=True)
+    shutil.copy2(paths.root.parent / "site" / "fundamentals" / "index.html", fundamentals)
     gym_assets = paths.dist / "gym-assets"
     checker_dir = gym_assets / "checkers"
     checker_dir.mkdir(parents=True, exist_ok=True)
@@ -360,6 +363,7 @@ def _manifest(paths: Paths, lock: dict) -> dict:
     pypi_index = _read_json(paths.dist / "pypi" / "all.json")
     assets = []
     for rel in [
+        "fundamentals/index.html",
         "jupyter-lite.json",
         "service-worker.js",
         "static/pyodide/pyodide.mjs",

@@ -2,7 +2,7 @@
 
 Small PyTorch and NumPy coding exercises. The question and reference eval for every problem live together in [`dojo/`](dojo/). Each eval script owns its Python verifier functions; [`torch_judge/`](torch_judge/) contains only the reusable runner.
 
-Try the [browser dojo](https://phi9t.github.io/torch_dojo/lab/) or use the native workflow below.
+Play with the [attention mixer in the browser dojo](https://phi9t.github.io/torch_dojo/lab/). Turn up one token, mask another, then add 1000 to the scores and inspect the weights. The [production guide for stable softmax](https://phi9t.github.io/torch_dojo/lab/?exercise=0059&view=production) lets you predict the result and walk through the reference implementation one step at a time.
 
 Explore [Dojo Fundamentals](https://phi9t.github.io/torch_dojo/fundamentals/), an interactive companion to NumPy workouts #125–131. Predict an outcome, change masks, temperature, kernels or coordinate frames, then implement the full tensor operation in the linked workout. Start with attention, contrastive loss, Conv2D and IoU; use Huber, voxels and ego frames as extensions.
 
