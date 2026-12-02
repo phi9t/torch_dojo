@@ -111,10 +111,7 @@ test('exploration kernel offers interrupt with a clear fallback restart path', a
 });
 
 test('check deadline produces a timeout receipt without waiting forever', async ({ page }) => {
-  // Exercise the controller-owned deadline path directly by temporarily
-  // forcing the timeout down via page-exposed override.
   await page.goto('lab/?exercise=0059');
-  await expect(page.locator('.jp-MarkdownCell h1').first()).toContainText('0059');
   const status = page.locator('#torch-dojo-gym [role="status"]');
   const check = page.getByRole('button', { name: /^Check (?!log)/ });
   const stop = page.getByRole('button', { name: 'Stop' });
@@ -126,29 +123,19 @@ test('check deadline produces a timeout receipt without waiting forever', async 
     await page.keyboard.insertText(source);
   }
 
-  // Install a shim that reduces controller deadline to 5s so the test doesn't
-  // actually wait 120s. We do this by monkeypatching the checker module via
-  // the plugin's internal `runCheck` default options. The safest public seam
-  // is to replace window.setTimeout during checkout; the panel always waits
-  // for the worker or the timeout, whichever fires first.
-  await page.addInitScript(() => {
-    const originalSetTimeout = window.setTimeout;
-    // The controller's 120_000ms check deadline is a call to window.setTimeout.
-    // Shorten *only* abnormally long timeouts to keep short ones intact.
-    (window as typeof window & { __dojoShortenDeadline?: boolean }).__dojoShortenDeadline = true;
-    (window.setTimeout as typeof setTimeout) = ((fn: TimerHandler, delay?: number, ...args: unknown[]) => {
-      const d = (window as typeof window & { __dojoShortenDeadline?: boolean }).__dojoShortenDeadline
-        ? (delay && delay >= 100_000 ? 5_000 : delay)
-        : delay;
-      return originalSetTimeout(fn, d, ...args);
-    }) as typeof setTimeout;
-  });
-
-  // Reload so the init script applies.
-  await page.reload();
-  await expect(page.locator('.jp-MarkdownCell h1').first()).toContainText('0059', { timeout: 60_000 });
-
+  await expect(check).toBeEnabled({ timeout: 60_000 });
   await replaceAnswer(`${reference}\nimport time\nwhile True:\n    time.sleep(60)`);
+  // Shorten just the runaway check. The recovery check gets the full worker startup budget.
+  await page.evaluate(() => {
+    const original = window.setTimeout;
+    window.setTimeout = ((fn: TimerHandler, delay?: number, ...args: unknown[]) => {
+      if (delay === 120_000) {
+        window.setTimeout = original;
+        return original.call(window, fn, 5_000, ...args);
+      }
+      return original.call(window, fn, delay, ...args);
+    }) as typeof window.setTimeout;
+  });
   await check.click();
   await expect(check).toBeDisabled({ timeout: 10_000 });
   // Stop stays enabled until the controller deadline fires.
