@@ -108,7 +108,11 @@ you prefer reduced motion). After the final stage a one-line summary gives the
 time, the difference from your best, hints used, and a Next up link. Reps saved
 before timing existed show unknown splits as "—".
 
-Rep changes save the answer you are leaving before opening the next one. If a
+The gym saves the open notebook and pending drill predictions when you leave or
+hide the page, including edits made since the last autosave. On return, it
+recovers the latest saved draft even if the JupyterLite notebook copy was still
+being written. Rep changes save your outgoing answer and predictions before
+opening the next rep. If a
 change fails, the gym restores the previous rep; loading and recovery time do
 not count as practice. A check that finishes after you switch still belongs to
 the rep you submitted. After a failed check, start with its highlighted example

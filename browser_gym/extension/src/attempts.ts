@@ -38,6 +38,8 @@ export interface AttemptRecord {
   createdAt: string;
   updatedAt: string;
   notebookPath: string;
+  /** Increases when a draft is committed to browser storage, ahead of its contents mirror. */
+  notebookRevision?: number;
   notebook: NotebookSnapshot;
   notes: string;
   assistance: AssistanceEvent[];
@@ -203,12 +205,17 @@ function normalizeAttempt(attempt: Partial<AttemptRecord>): AttemptRecord {
   if (!attempt.id || !attempt.exerciseId || !attempt.createdAt || !attempt.updatedAt || !attempt.notebook) {
     throw new Error('Malformed rep in rep store.');
   }
+  if (attempt.notebookRevision !== undefined &&
+      (!Number.isSafeInteger(attempt.notebookRevision) || attempt.notebookRevision < 0)) {
+    throw new Error('Malformed notebook revision in rep store.');
+  }
   return {
     id: attempt.id,
     exerciseId: attempt.exerciseId,
     createdAt: attempt.createdAt,
     updatedAt: attempt.updatedAt,
     notebookPath: attempt.notebookPath ?? notebookPath(attempt.exerciseId, attempt.id),
+    ...(attempt.notebookRevision === undefined ? {} : { notebookRevision: attempt.notebookRevision }),
     notebook: clone(attempt.notebook),
     notes: attempt.notes ?? '',
     assistance: clone(attempt.assistance ?? []),
@@ -279,6 +286,9 @@ async function writeAttemptNotebook(contents: ContentsLike, path: string, notebo
 export async function saveAttemptNotebook(contents: ContentsLike, attempt: AttemptRecord): Promise<void> {
   const path = attempt.notebookPath;
   const notebook = clone(attempt.notebook);
+  if (attempt.notebookRevision !== undefined) {
+    notebook.metadata = { ...notebook.metadata, dojo_rep_revision: attempt.notebookRevision };
+  }
   const previous = notebookWriteQueues.get(path) ?? Promise.resolve();
   const current = previous.catch(() => undefined).then(() => {
     return writeAttemptNotebook(contents, path, notebook);
@@ -299,7 +309,14 @@ export async function restoreAttemptNotebook(contents: ContentsLike, attempt: At
   if (!model.content || typeof model.content !== 'object') {
     throw new Error(`Rep notebook is missing: ${attempt.notebookPath}`);
   }
-  return clone(model.content as NotebookSnapshot);
+  const notebook = clone(model.content as NotebookSnapshot);
+  if ((attempt.notebookRevision ?? 0) > (notebook.metadata?.dojo_rep_revision ?? 0)) {
+    // The tab closed between the browser-storage commit and the asynchronous contents write.
+    await saveAttemptNotebook(contents, attempt);
+    return clone(attempt.notebook);
+  }
+  if (notebook.metadata) delete notebook.metadata.dojo_rep_revision;
+  return notebook;
 }
 
 export class AttemptStore {
@@ -366,9 +383,10 @@ export class AttemptStore {
     return clone(exerciseId ? attempts.filter(attempt => attempt.exerciseId === exerciseId) : attempts);
   }
 
-  async saveNotebook(attemptId: string, notebook: NotebookSnapshot): Promise<AttemptRecord> {
+  saveNotebook(attemptId: string, notebook: NotebookSnapshot): AttemptRecord {
     return this.updateAttempt(attemptId, attempt => {
       attempt.notebook = clone(notebook);
+      attempt.notebookRevision = (attempt.notebookRevision ?? 0) + 1;
     });
   }
 
@@ -389,7 +407,7 @@ export class AttemptStore {
     });
   }
 
-  async savePrediction(attemptId: string, drill: number, text: string): Promise<AttemptRecord> {
+  savePrediction(attemptId: string, drill: number, text: string): AttemptRecord {
     return this.updateAttempt(attemptId, attempt => {
       attempt.predictions = { ...attempt.predictions, [drill]: text };
     });
