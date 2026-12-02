@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test';
+import { answerEditor, answerPane, problemPane, replaceAnswer } from './bench';
+
+test('practice library filters actual catalog entries and reports an empty result', async ({ page }) => {
+  await page.goto('lab/');
+  const home = page.getByRole('region', { name: 'Workouts', exact: true });
+  await expect(home).toBeVisible({ timeout: 60_000 });
+  const search = home.getByRole('searchbox', { name: 'Search workout library' });
+  const rows = home.locator('.dojo-home-topic li:visible');
+  const total = await rows.count();
+  expect(total).toBeGreaterThan(20);
+  await expect(home.getByRole('progressbar', { name: 'Workouts practiced' })).toHaveAttribute('max', String(total));
+  await search.fill('#0059');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Stable Softmax Cross-Entropy');
+  await home.getByRole('combobox', { name: 'Filter by topic' }).selectOption('geometry');
+  await expect(rows).toHaveCount(0);
+  await expect(home.getByText('No workouts match.', { exact: false })).toBeVisible();
+  await home.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(rows).toHaveCount(total);
+  await expect(search).toBeFocused();
+  await home.getByRole('combobox', { name: 'Filter by practice history' }).selectOption('practiced');
+  await expect(rows).toHaveCount(0);
+  await home.getByRole('button', { name: 'Clear filters' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await home.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('mobile pane navigation, stage selector and theme preserve the live answer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('lab/?exercise=0059');
+  const check = page.getByRole('button', { name: /^Check (?!log)/ });
+  await expect(check).toBeEnabled({ timeout: 60_000 });
+  const nav = page.getByRole('navigation', { name: 'Jump between panes' });
+  await nav.getByRole('button', { name: '↓ Answer', exact: true }).click();
+  await expect(answerPane(page)).toBeFocused();
+  const stage = answerPane(page).getByLabel('Check stage');
+  expect((await stage.boundingBox())!.width).toBeGreaterThan(130);
+  await stage.selectOption('followup');
+  await expect(check).toHaveText('Check follow-up');
+  await replaceAnswer(page, 'import numpy as np\n# mobile draft');
+  await answerPane(page).getByRole('button', { name: '↑ Problem' }).click();
+  await expect(problemPane(page)).toBeFocused();
+  await problemPane(page).getByRole('button', { name: '↓ Answer' }).click();
+  await expect(answerEditor(page)).toContainText('# mobile draft');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+  await page.getByRole('button', { name: /^Switch to (dark|light) theme$/ }).click();
+  const theme = await page.locator('html').getAttribute('data-dojo-theme');
+  await page.reload();
+  await expect(check).toBeEnabled({ timeout: 60_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-dojo-theme', theme!);
+  await expect(answerEditor(page)).toContainText('# mobile draft');
+  await page.getByRole('button', { name: 'Find workout', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Switch workout' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Switch workout' })).toBeHidden();
+});

@@ -106,6 +106,8 @@ class ViewHost extends Panel {
 export class Bench extends Panel {
   /** Workout identity, stage seals and quiet controls. Filled by the caller. */
   readonly rail = document.createElement('aside');
+  /** Direct navigation for stacked layouts; both notebook views stay mounted. */
+  readonly narrowNavigation = document.createElement('nav');
   /** Check and Run controls above the answer cell. Filled by the caller. */
   readonly answerActions = document.createElement('div');
   /** The Reps tab's content. Filled by the caller. */
@@ -202,16 +204,45 @@ export class Bench extends Panel {
     const answerTitle = document.createElement('h2');
     answerTitle.textContent = 'Answer cell';
     const answerNote = document.createElement('p');
-    answerNote.textContent = 'The only cell that is checked.';
+    answerNote.textContent = 'Python · Only this cell is checked.';
     answerLabel.append(answerTitle, answerNote);
     this.answerActions.className = 'dojo-answer-actions';
     this.expandToggle.type = 'button';
     this.expandToggle.className = 'dojo-expand-toggle';
     this.expandToggle.onclick = () => this.setExpanded(!this.expanded);
-    answerHeader.append(answerLabel, this.expandToggle, this.answerActions);
+    const backToProblem = document.createElement('button');
+    backToProblem.type = 'button';
+    backToProblem.className = 'dojo-narrow-jump';
+    backToProblem.textContent = '↑ Problem';
+    backToProblem.onclick = () => {
+      if (this.expanded) this.setExpanded(false);
+      this.jumpTo(problem.node);
+    };
+    answerHeader.append(answerLabel, backToProblem, this.expandToggle, this.answerActions);
     answer.addWidget(new Widget({ node: answerHeader }));
     answer.addWidget(this.answerHost);
     this.addWidget(answer);
+
+    this.narrowNavigation.className = 'dojo-narrow-nav';
+    this.narrowNavigation.setAttribute('aria-label', 'Jump between panes');
+    const jumpAnswer = document.createElement('button');
+    jumpAnswer.type = 'button';
+    jumpAnswer.textContent = '↓ Answer';
+    jumpAnswer.onclick = () => this.jumpTo(answer.node);
+    const jumpProblem = document.createElement('button');
+    jumpProblem.type = 'button';
+    jumpProblem.textContent = '↓ Problem';
+    jumpProblem.onclick = () => {
+      if (this.expanded) this.setExpanded(false);
+      this.jumpTo(problem.node);
+    };
+    this.narrowNavigation.append(jumpProblem, jumpAnswer);
+    const jumpToAnswer = document.createElement('button');
+    jumpToAnswer.type = 'button';
+    jumpToAnswer.className = 'dojo-narrow-jump';
+    jumpToAnswer.textContent = '↓ Answer';
+    jumpToAnswer.onclick = () => this.jumpTo(answer.node);
+    problem.node.querySelector('.dojo-problem-header')!.append(jumpToAnswer);
 
     this.scratchToggle.type = 'button';
     this.scratchToggle.className = 'dojo-scratch-toggle';
@@ -266,6 +297,12 @@ export class Bench extends Panel {
     this.setExpanded(this.expanded);
     this.setTabCount('drills', options.drills.length);
     this.showTab(this.tab);
+  }
+
+  private jumpTo(node: HTMLElement): void {
+    node.tabIndex = -1;
+    node.scrollIntoView({ block: 'start' });
+    node.focus({ preventScroll: true });
   }
 
   get currentTab(): BenchTab {
