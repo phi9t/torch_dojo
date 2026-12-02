@@ -38,8 +38,11 @@ function home(page: Page) {
 }
 
 test('root links preserve the workout, production view, challenge variant and fragment', async ({ page }) => {
-  await page.goto('./?exercise=0135&view=production#practice');
-  await expect(page).toHaveURL(/\/lab\/\?exercise=0135&view=production#practice$/);
+  // Jupyter may replace the URL once it initializes single-document mode.
+  await Promise.all([
+    page.waitForURL(/\/lab\/\?exercise=0135&view=production#practice$/, { waitUntil: 'commit' }),
+    page.goto('./?exercise=0135&view=production#practice', { waitUntil: 'commit' })
+  ]);
   await expect(page.getByRole('dialog', { name: 'Production guide' })).toBeVisible({ timeout: 60_000 });
 
   await page.goto('./?challenge=next-token&v=2#round');
