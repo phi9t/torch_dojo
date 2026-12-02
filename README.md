@@ -2,6 +2,10 @@
 
 Small PyTorch and NumPy coding exercises. The question and reference eval for every problem live together in [`dojo/`](dojo/). Each eval script owns its Python verifier functions; [`torch_judge/`](torch_judge/) contains only the reusable runner.
 
+Start in the [Fundamentals Arcade](https://phi9t.github.io/torch_dojo/arcade/). Predict the result of a small tensor or model operation, change it, and see why it works. Each round stands alone.
+
+The [Transformer Workshop](https://phi9t.github.io/torch_dojo/workshop/) takes those ideas into NumPy. Implement reverse-mode autograd, a shifted next-token objective, the gradient of causal attention and a pre-norm decoder block. In the [MicroGPT Modeling Lab](https://phi9t.github.io/torch_dojo/lab/?exercise=microgpt), train a complete tiny decoder and replace one component at a time.
+
 Play with the [attention mixer in the browser dojo](https://phi9t.github.io/torch_dojo/lab/). Turn up one token, mask another, then add 1000 to the scores and inspect the weights. The [production guide for stable softmax](https://phi9t.github.io/torch_dojo/lab/?exercise=0059&view=production) lets you predict the result and walk through the reference implementation one step at a time.
 
 Explore [Dojo Fundamentals](https://phi9t.github.io/torch_dojo/fundamentals/), an interactive companion to NumPy workouts #125–131. Predict an outcome, change masks, temperature, kernels or coordinate frames, then implement the full tensor operation in the linked workout. Start with attention, contrastive loss, Conv2D and IoU; use Huber, voxels and ego frames as extensions.
@@ -42,7 +46,7 @@ python 0042_pixel_centers_eval.py --candidate
 
 The runner loads top-level imports outside drill cells and tagged setup/answer cells from the saved question script, so its teaching probes do not run during `--candidate`. Interactive `check(...)` uses the current kernel definition. It loads the eval script's `# %% [verifiers]` cell and earlier imports without executing the reference implementation. Both commands exit nonzero when a check fails. From the repository root, `make eval` checks every reference implementation and `make test` checks the shared runner. The native verifier functions leave room for future formal verification experiments without adding such a dependency today.
 
-The 132 workouts use three cumulative stages: `baseline`, `followup`, and `production`. Keep editing the same `# %% [answer]` cell as you advance. In a kernel, run `check("0006_multihead_attention_eval.py", stage="baseline")`, then select `followup` and `production` when ready. From the shell, `python 0006_multihead_attention_eval.py --candidate` checks baseline, and `--candidate --stage production` checks every stage. Running the eval script without `--candidate` checks all reference verifiers.
+The 136 workouts use three cumulative stages: `baseline`, `followup`, and `production`. Keep editing the same `# %% [answer]` cell as you advance. In a kernel, run `check("0006_multihead_attention_eval.py", stage="baseline")`, then select `followup` and `production` when ready. From the shell, `python 0006_multihead_attention_eval.py --candidate` checks baseline, and `--candidate --stage production` checks every stage. Running the eval script without `--candidate` checks all reference verifiers.
 
 The [staged quality spec](docs/specs/staged-dojo-quality.md) defines the quality bar. A production stage sets a concrete kernel contract for that problem: relevant validation, numerical behavior, shapes, dtype/device semantics, memory, and reproducibility. It does not imply that every exercise needs a service or GPU benchmark.
 
@@ -228,6 +232,10 @@ For why #111 resizes ViT position embeddings and keeps prefix tokens fixed, see 
 | 130 | Point-to-Voxel Feature Mean (NumPy) | [0130_voxel_feature_mean.py](dojo/0130_voxel_feature_mean.py) | [0130_voxel_feature_mean_eval.py](dojo/0130_voxel_feature_mean_eval.py) |
 | 131 | History Points to Ego Frame (NumPy) | [0131_history_to_ego_frame.py](dojo/0131_history_to_ego_frame.py) | [0131_history_to_ego_frame_eval.py](dojo/0131_history_to_ego_frame_eval.py) |
 | 132 | Vocabulary-Parallel Cross-Entropy | [0132_vocab_parallel_cross_entropy.py](dojo/0132_vocab_parallel_cross_entropy.py) | [0132_vocab_parallel_cross_entropy_eval.py](dojo/0132_vocab_parallel_cross_entropy_eval.py) |
+| 133 | Tensor Tape (NumPy) | [0133_tensor_tape.py](dojo/0133_tensor_tape.py) | [0133_tensor_tape_eval.py](dojo/0133_tensor_tape_eval.py) |
+| 134 | Next-Token Loss (NumPy) | [0134_next_token_loss.py](dojo/0134_next_token_loss.py) | [0134_next_token_loss_eval.py](dojo/0134_next_token_loss_eval.py) |
+| 135 | Causal Attention Backward (NumPy) | [0135_attention_vjp.py](dojo/0135_attention_vjp.py) | [0135_attention_vjp_eval.py](dojo/0135_attention_vjp_eval.py) |
+| 136 | Pre-Norm Decoder Block (NumPy) | [0136_decoder_block.py](dojo/0136_decoder_block.py) | [0136_decoder_block_eval.py](dojo/0136_decoder_block_eval.py) |
 
 Exercises 125–131 are a seven-problem NumPy practice set (masked attention, contrastive loss, Conv2D, box IoU, Huber with a manual gradient, voxel averaging, ego-frame transforms). Do them in order; each question states its hand-checkable example and a time budget, and each eval carries baseline, follow-up and production checks.
 

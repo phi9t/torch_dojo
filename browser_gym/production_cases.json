@@ -268,5 +268,41 @@
     "answer": 1,
     "why": "A score can determine priority only when a slot exists. With zero capacity every entry of the admission mask is false.",
     "verifier": "empty_zero_budget_and_no_mutation"
+  },
+  "0133": {
+    "title": "Seed the same tape twice",
+    "input": "add x to itself 1200 times in total\nfirst seed = 1, next seed = 0.5",
+    "question": "Which gradient reaches x on the second call?",
+    "choices": ["600", "1800"],
+    "answer": 0,
+    "why": "The output contains 1200 copies of x. Each path contributes 0.5 on this reverse pass. The first pass’s gradient is stored separately.",
+    "verifier": "deep_tape_and_fresh_seed"
+  },
+  "0134": {
+    "title": "Raise every score by a thousand",
+    "input": "row = [-1000, 1000]\ntarget = 0\nnew row = row + 1500",
+    "question": "What happens to this token’s loss?",
+    "choices": ["It increases by 1500", "It stays at about 2000"],
+    "answer": 1,
+    "why": "Subtracting the row maximum gives [-2000, 0] in both cases. The centered log-sum-exp and the target logit give the same finite loss.",
+    "verifier": "large_row_shifts"
+  },
+  "0135": {
+    "title": "Give each query exactly one key",
+    "input": "cached weights = identity matrix\nupstream = 3 for every output",
+    "question": "Which path carries the gradient?",
+    "choices": ["Values only", "Queries and keys only"],
+    "answer": 0,
+    "why": "A one-choice softmax always returns one. Its scores have zero derivative. Each value receives the gradient from its own query.",
+    "verifier": "long_sequence"
+  },
+  "0136": {
+    "title": "Cut a sequence in half",
+    "input": "two causal decoder blocks\nrun A: 5 tokens\nrun B: first 3 tokens only",
+    "question": "How do the first three output states compare?",
+    "choices": ["They agree up to roundoff", "Only the first state agrees"],
+    "answer": 0,
+    "why": "Each attention row reads a prefix. Both normalizations and the feed-forward network act independently at each position, so stacking blocks preserves causality.",
+    "verifier": "two_blocks_preserve_prefixes"
   }
 }

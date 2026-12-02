@@ -720,7 +720,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
           if (cell.model.type !== 'markdown') continue;
           const marker = cell.model.metadata.dojo as { role?: string } | undefined;
           const source = cell.model.sharedModel.getSource();
-          const legacyInstruction = /^(# (?:\d{4} ·|MLP Modeling Lab)|### Explore|Edit the solution below\.|Scratch space:)/.test(source);
+          const legacyInstruction = /^(# (?:\d{4} ·|(?:MLP|MicroGPT) Modeling Lab)|### Explore|Edit the solution below\.|Scratch space:)/.test(source);
           if (marker?.role !== 'instruction' && !legacyInstruction) continue;
           if (cell.model.sharedModel.getMetadata('editable') !== false) {
             cell.model.sharedModel.setMetadata('editable', false);

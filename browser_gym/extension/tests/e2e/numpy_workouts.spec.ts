@@ -22,6 +22,10 @@ function swap(from: string, to: string) {
 }
 
 const WORKOUTS: Qualification[] = [
+  { id: '0133', mutate: swap('grads[j] += _sum_to(db, b.shape)', 'grads[j][...] = _sum_to(db, b.shape)'), failingVerifier: 'verify_baseline_repeated_parent' },
+  { id: '0134', mutate: swap('labels = tokens[batch, time + 1]', 'labels = tokens[batch, time]'), failingVerifier: 'verify_baseline_predict_the_next_token' },
+  { id: '0135', mutate: swap('dv = weights.swapaxes(-1, -2) @ grad_out', 'dv = weights @ grad_out'), failingVerifier: 'verify_baseline_two_token_hand_trace' },
+  { id: '0136', mutate: swap('return h + np.maximum(hidden', 'return x + np.maximum(hidden'), failingVerifier: 'verify_baseline_one_token_two_residuals' },
   { id: '0068', mutate: swap('end = max(end, hi)', 'end = hi'), failingVerifier: 'verify_baseline_empty_and_nested' },
   { id: "0067", mutate: swap("answer is None and index < end", "answer is None and index <= end"), failingVerifier: "verify_baseline_interior_and_boundary" },
   { id: "0071", mutate: swap("(r, c+1)):", "(r, c+1), (r-1, c-1), (r-1, c+1), (r+1, c-1), (r+1, c+1)):"), failingVerifier: "verify_baseline_diagonal_and_cross" },

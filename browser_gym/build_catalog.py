@@ -17,6 +17,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from browser_gym.reference_steps import reference_steps
+from browser_gym.transformer_workshop import WORKSHOP_EXERCISES
 from torch_judge.review import motifs
 from torch_judge.scripts import TaggedScript, script_cells as _cells
 
@@ -335,6 +336,8 @@ QUALIFIED_DOJO_EXERCISES: dict[str, dict[str, object]] = {
     },
 }
 
+QUALIFIED_DOJO_EXERCISES.update(WORKSHOP_EXERCISES)
+
 DEFAULT_CATALOG_IDS = [
     "0059",
     "0060",
@@ -367,6 +370,8 @@ DEFAULT_CATALOG_IDS = [
     "0100",
     "0094",
     "0080",
+    *WORKSHOP_EXERCISES,
+    "microgpt",
 ]
 
 LEARNING_PATH = ["0059", "0060", "mlp", "0069"]
@@ -782,42 +787,55 @@ def _build_dojo_exercise(root: Path, out: Path, exercise_id: str, base_url: str)
             **({"drills": drill_cards} if drill_cards else {})}
 
 
-def _build_mlp_lab(root: Path, out: Path, base_url: str) -> dict:
-    lab = root / "browser_gym" / "labs" / "mlp"
-    checkpoints = ["init", "forward", "backward", "train", "inference", "evaluate", "state", "diagnose"]
-    candidate_functions = [
-        "init_params",
-        "forward",
-        "loss_and_grads",
-        "train_epoch",
-        "predict_proba",
-        "evaluate_model",
-        "save_state",
-        "restore_state",
-        "diagnose_mlp_defect",
-    ]
-    sources = {
-        "browser_gym.labs.__init__": (root / "browser_gym" / "labs" / "__init__.py").read_text(),
-        "browser_gym.labs.mlp.__init__": (lab / "__init__.py").read_text(),
-        "browser_gym.labs.mlp.fixtures": (lab / "fixtures.py").read_text(),
-        "browser_gym.labs.mlp.reference": (lab / "reference.py").read_text(),
-        "browser_gym.labs.mlp.checks": (lab / "checks.py").read_text(),
-    }
+MODELING_LABS = {
+    "mlp": {
+        "title": "MLP Modeling Lab",
+        "fixture": "mlp2d-complete-v1",
+        "checkpoints": ["init", "forward", "backward", "train", "inference", "evaluate", "state", "diagnose"],
+        "functions": ["init_params", "forward", "loss_and_grads", "train_epoch", "predict_proba",
+                      "evaluate_model", "save_state", "restore_state", "diagnose_mlp_defect"],
+        "public_module": "fixtures",
+        "concepts": ["training", "gradients", "confidence"],
+        "explore": "Run the short cell below to see the MLP visuals.",
+    },
+    "microgpt": {
+        "title": "MicroGPT Modeling Lab",
+        "fixture": "microgpt-cycle-v1",
+        "checkpoints": ["shift", "attention", "loss", "backward", "train", "generate", "diagnose"],
+        "functions": ["next_token_pairs", "causal_weights", "token_loss", "softmax_vjp",
+                      "sgd_step", "greedy_decode", "first_leak"],
+        "public_module": "model",
+        "concepts": ["transformer workshop", "autoregressive modeling", "training", "debugging"],
+        "explore": "Train the tiny decoder, read its predictions, then try a component of your own.",
+    },
+}
+
+
+def _build_modeling_lab(root: Path, out: Path, base_url: str, exercise_id: str) -> dict:
+    config = MODELING_LABS[exercise_id]
+    lab = root / "browser_gym" / "labs" / exercise_id
+    checkpoints = config["checkpoints"]
+    candidate_functions = config["functions"]
+    title = config["title"]
+    prefix = f"browser_gym.labs.{exercise_id}"
+    sources = {"browser_gym.labs.__init__": (lab.parent / "__init__.py").read_text()}
+    for module in ("__init__", config["public_module"], "reference", "checks"):
+        sources[f"{prefix}.{module}"] = (lab / f"{module}.py").read_text()
     starter_source = (lab / "starter.py").read_text()
     # The lab's brief and drills follow the question-script markers, with a
     # heading per checkpoint. Drill reasoning has its own file, outside the checker bundle.
     checkpoint_ids = {checkpoint.capitalize(): checkpoint for checkpoint in checkpoints}
     brief_source = (lab / "brief.py").read_text()
-    sections = brief_sections(brief_source, "mlp", checkpoints, "labs/mlp/brief.py", checkpoint_ids)
+    sections = brief_sections(brief_source, exercise_id, checkpoints, f"labs/{exercise_id}/brief.py", checkpoint_ids)
     if not sections:
-        raise BriefError("labs/mlp/brief.py: the lab brief needs a '# Goal:' line")
-    drill_cards = drills(brief_source, (lab / "reasoning.py").read_text(), "labs/mlp/brief.py", "labs/mlp/reasoning.py")
+        raise BriefError(f"labs/{exercise_id}/brief.py: the lab brief needs a '# Goal:' line")
+    drill_cards = drills(brief_source, (lab / "reasoning.py").read_text(), f"labs/{exercise_id}/brief.py", f"labs/{exercise_id}/reasoning.py")
     checksum_material = "\n".join([starter_source, *sources.values()])
     bundle = {
-        "kind": "mlp_lab",
-        "exercise_id": "mlp",
+        "kind": f"{exercise_id}_lab",
+        "exercise_id": exercise_id,
         "checker_version": hashlib.sha256(checksum_material.encode()).hexdigest()[:12],
-        "fixture_id": "mlp2d-complete-v1",
+        "fixture_id": config["fixture"],
         "checkpoints": checkpoints,
         "candidate_functions": candidate_functions,
         "modules": sources,
@@ -825,36 +843,36 @@ def _build_mlp_lab(root: Path, out: Path, base_url: str) -> dict:
     notebook = {"nbformat": 4, "nbformat_minor": 5,
                 "metadata": {"kernelspec": {"display_name": "Python (Pyodide)", "language": "python", "name": "python"},
                              "language_info": {"name": "python", "mimetype": "text/x-python", "file_extension": ".py"},
-                             "dojo": {"exercise_id": "mlp"}},
+                             "dojo": {"exercise_id": exercise_id}},
                 "cells": [
-                    _markdown(f"# MLP Modeling Lab\n\n{render_brief(sections, checkpoint_ids)}\n"),
-                    _markdown("### Explore\nRun the short cell below to see the MLP visuals.\n"),
-                    *_lesson_cells("mlp", out, base_url),
-                    *[_drill(drill["probe_source"], index, "mlp") for index, drill in enumerate(drill_cards)],
+                    _markdown(f"# {title}\n\n{render_brief(sections, checkpoint_ids)}\n"),
+                    _markdown(f"### Explore\n{config['explore']}\n"),
+                    *_lesson_cells(exercise_id, out, base_url),
+                    *[_drill(drill["probe_source"], index, exercise_id) for index, drill in enumerate(drill_cards)],
                     _markdown("Edit the solution below. Only this marked cell is sent to Check. "
-                              "Use the stage menu to check each MLP checkpoint independently.\n"),
-                    _code(starter_source, "solution", "mlp"),
+                              "Use the stage menu to check each checkpoint independently.\n"),
+                    _code(starter_source, "solution", exercise_id),
                     _markdown("Scratch space: notebook variables here are useful for exploration but are not submitted.\n"),
                     _code("# Try a shape or gradient experiment here.\n"),
                 ]}
-    notebook_path = "notebooks/mlp_modeling_lab.ipynb"
-    checker_path = "checkers/mlp_modeling_lab.json"
+    notebook_path = f"notebooks/{exercise_id}_modeling_lab.ipynb"
+    checker_path = f"checkers/{exercise_id}_modeling_lab.json"
     for relative, data in ((notebook_path, notebook), (checker_path, bundle)):
         path = out / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, indent=2) + "\n")
-    return {"id": "mlp", "title": "MLP Modeling Lab",
+    return {"id": exercise_id, "title": title,
             "notebook": notebook_path, "checker": checker_path,
             "checker_version": bundle["checker_version"],
             "stages": bundle["checkpoints"],
             "stage_order": "independent",
             "reference_components": candidate_functions,
-            "concepts": ["training", "gradients", "confidence"],
+            "concepts": config["concepts"],
             "brief": sections,
             "drills": drill_cards}
 
 
-def _attach_learning_path(entries: list[dict]) -> None:
+def _attach_learning_path(entries: list[dict], path: list[str]) -> None:
     by_id = {entry["id"]: entry for entry in entries}
     path_entries = [
         {
@@ -862,15 +880,15 @@ def _attach_learning_path(entries: list[dict]) -> None:
             "title": by_id[item_id]["title"],
             "concepts": by_id[item_id].get("concepts", []),
         }
-        for item_id in LEARNING_PATH
+        for item_id in path
         if item_id in by_id
     ]
     for entry in entries:
-        if entry["id"] not in LEARNING_PATH:
+        if entry["id"] not in path:
             continue
-        index = LEARNING_PATH.index(entry["id"])
-        previous_id = LEARNING_PATH[index - 1] if index > 0 else None
-        next_id = LEARNING_PATH[index + 1] if index + 1 < len(LEARNING_PATH) else None
+        index = path.index(entry["id"])
+        previous_id = path[index - 1] if index > 0 else None
+        next_id = path[index + 1] if index + 1 < len(path) else None
         if previous_id in by_id:
             entry["previous"] = {"id": previous_id, "title": by_id[previous_id]["title"]}
         if next_id in by_id:
@@ -885,8 +903,8 @@ def build(root: Path, out: Path, ids: list[str], *, base_url: str = "/") -> list
     production_cases = json.loads(Path(__file__).with_name("production_cases.json").read_text())
     entries = []
     for exercise_id in ids:
-        if exercise_id == "mlp":
-            entries.append(_build_mlp_lab(root, out, base_url))
+        if exercise_id in MODELING_LABS:
+            entries.append(_build_modeling_lab(root, out, base_url, exercise_id))
             continue
         if exercise_id not in QUALIFIED_DOJO_EXERCISES:
             raise ValueError(f"{exercise_id}: browser lesson is not yet qualified")
@@ -894,7 +912,8 @@ def build(root: Path, out: Path, ids: list[str], *, base_url: str = "/") -> list
         if exercise_id in production_cases:
             entry["production_case"] = production_cases[exercise_id]
         entries.append(entry)
-    _attach_learning_path(entries)
+    _attach_learning_path(entries, LEARNING_PATH)
+    _attach_learning_path(entries, [*WORKSHOP_EXERCISES, "microgpt"])
     (out / "motifs.json").write_text(json.dumps(motifs(), indent=2) + "\n")
     (out / "catalog.json").write_text(json.dumps(entries, indent=2) + "\n")
     return entries

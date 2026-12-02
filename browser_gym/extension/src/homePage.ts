@@ -51,7 +51,7 @@ export class HomePage extends Widget {
     heading.textContent = 'Workouts';
     const tip = document.createElement('p');
     tip.className = 'dojo-home-tip';
-    tip.textContent = 'Mix attention weights, follow an idea into production, or open a workout and write the code.';
+    tip.textContent = 'Play a quick fundamentals round, build a Transformer component, or train a tiny decoder.';
     const progress = document.createElement('div');
     progress.className = 'dojo-home-progress';
     const practiced = workouts.filter(workout => workout.stats.reps > 0).length;
@@ -65,7 +65,20 @@ export class HomePage extends Widget {
     const actions = document.createElement('div');
     actions.className = 'dojo-home-controls';
     actions.append(...controls);
-    header.append(brand, heading, tip, progress, actions);
+    const curriculum = document.createElement('nav');
+    curriculum.className = 'dojo-curriculum';
+    curriculum.setAttribute('aria-label', 'Transformer practice');
+    for (const [label, href] of [
+      ['Play the Fundamentals Arcade', '../arcade/'],
+      ['Transformer Workshop', '../workshop/'],
+      ['MicroGPT Lab', '?exercise=microgpt']
+    ]) {
+      const link = document.createElement('a');
+      link.textContent = label;
+      link.href = href;
+      curriculum.append(link);
+    }
+    header.append(brand, heading, tip, curriculum, progress, actions);
     page.append(header);
 
     const playground = createPlayground(workouts);

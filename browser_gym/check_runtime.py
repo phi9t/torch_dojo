@@ -13,23 +13,13 @@ from contextlib import contextmanager
 from pathlib import Path
 
 STAGES = {"baseline": 0, "followup": 1, "production": 2}
-MLP_CHECKPOINTS = {
-    "init": 0,
-    "forward": 1,
-    "backward": 2,
-    "train": 3,
-    "inference": 4,
-    "evaluate": 5,
-    "state": 6,
-    "diagnose": 7,
-}
+_LAB_PUBLIC_MODULE = {"mlp": "fixtures", "microgpt": "model"}
 _MISSING = object()
-_BLOCKED_MLP_REFERENCE_MODULES = (
-    "browser_gym.labs.mlp.reference",
-    "browser_gym.labs.mlp.checks",
+_BLOCKED_REFERENCE_MODULES = tuple(
+    f"browser_gym.labs.{lab}.{module}" for lab in _LAB_PUBLIC_MODULE for module in ("reference", "checks")
 )
 _REFERENCE_IMPORT_MESSAGE = (
-    "MLP reference components are not importable from submitted source; "
+    "Lab reference components are not importable from submitted source; "
     "declare REFERENCE_OVERRIDES for supplied components instead"
 )
 
@@ -76,7 +66,7 @@ def _pack_value(value, depth=0, budget=None):
     if budget is None:
         budget = [2048]
     budget[0] -= 1
-    if depth > 5 or budget[0] < 0:
+    if depth > 8 or budget[0] < 0:
         return {"kind": "preview", "text": "Nested value omitted"}
     if isinstance(value, np.ndarray):
         if value.dtype.kind not in "biufUS" or value.size > 256:
@@ -176,8 +166,8 @@ def _run_bundle(
     stage: str = "baseline",
     reference_overrides: set[str] | None = None,
 ) -> dict:
-    if bundle.get("kind") == "mlp_lab":
-        return _run_mlp_bundle(source, bundle, runtime, stage, reference_overrides=reference_overrides)
+    if bundle.get("kind") in {f"{lab}_lab" for lab in _LAB_PUBLIC_MODULE}:
+        return _run_lab_bundle(source, bundle, runtime, stage, reference_overrides=reference_overrides)
     if stage not in STAGES:
         raise ValueError(f"unknown check stage: {stage}")
     result = {"status": "failed", "checks": [], "error": None,
@@ -280,34 +270,6 @@ def _install_module(name: str, source: str) -> types.ModuleType:
     return module
 
 
-def _mlp_module_names(bundle: dict) -> tuple[str, ...]:
-    modules = bundle.get("modules", {})
-    return tuple(
-        name for name in (
-            "browser_gym.labs.mlp.fixtures",
-            "browser_gym.labs.mlp.reference",
-            "browser_gym.labs.mlp.checks",
-        )
-        if name in modules
-    )
-
-
-def _mlp_candidate_module_names(bundle: dict) -> tuple[str, ...]:
-    modules = bundle.get("modules", {})
-    return tuple(name for name in ("browser_gym.labs.mlp.fixtures",) if name in modules)
-
-
-def _mlp_checker_module_names(bundle: dict) -> tuple[str, ...]:
-    modules = bundle.get("modules", {})
-    return tuple(
-        name for name in (
-            "browser_gym.labs.mlp.reference",
-            "browser_gym.labs.mlp.checks",
-        )
-        if name in modules
-    )
-
-
 def _snapshot_modules(names: tuple[str, ...]) -> tuple[dict[str, object], dict[tuple[str, str], object]]:
     module_snapshot = {name: sys.modules.get(name, _MISSING) for name in names}
     parent_snapshot: dict[tuple[str, str], object] = {}
@@ -341,45 +303,36 @@ def _restore_modules(
             setattr(parent_module, child, value)
 
 
-def _install_mlp_bundle_modules(bundle: dict, names: tuple[str, ...] | None = None) -> None:
-    _ensure_package("browser_gym")
-    _ensure_package("browser_gym.labs")
-    _ensure_package("browser_gym.labs.mlp")
-    modules = bundle.get("modules", {})
-    for name in _mlp_module_names(bundle) if names is None else names:
-        _install_module(name, modules[name])
-
-
-def _is_blocked_mlp_reference_name(name: str) -> bool:
+def _is_blocked_lab_reference_name(name: str) -> bool:
     return any(
         name == blocked or name.startswith(f"{blocked}.")
-        for blocked in _BLOCKED_MLP_REFERENCE_MODULES
+        for blocked in _BLOCKED_REFERENCE_MODULES
     )
 
 
-def _is_blocked_mlp_import_request(name: str, fromlist: object) -> bool:
-    if _is_blocked_mlp_reference_name(name):
+def _is_blocked_lab_import_request(name: str, fromlist: object) -> bool:
+    if _is_blocked_lab_reference_name(name):
         return True
-    if name == "browser_gym.labs.mlp":
+    if name in {f"browser_gym.labs.{lab}" for lab in _LAB_PUBLIC_MODULE}:
         return any(item in {"reference", "checks"} for item in fromlist or ())
     return False
 
 
-def _mlp_candidate_import(name, globals=None, locals=None, fromlist=(), level=0):
-    if level == 0 and _is_blocked_mlp_import_request(name, fromlist):
+def _lab_candidate_import(name, globals=None, locals=None, fromlist=(), level=0):
+    if level == 0 and _is_blocked_lab_import_request(name, fromlist):
         raise ImportError(_REFERENCE_IMPORT_MESSAGE)
     return builtins.__import__(name, globals, locals, fromlist, level)
 
 
-def _mlp_candidate_builtins() -> dict[str, object]:
+def _lab_candidate_builtins() -> dict[str, object]:
     candidate_builtins = dict(vars(builtins))
-    candidate_builtins["__import__"] = _mlp_candidate_import
+    candidate_builtins["__import__"] = _lab_candidate_import
     return candidate_builtins
 
 
-class _BlockedMlpReferenceFinder:
+class _BlockedLabReferenceFinder:
     def find_spec(self, fullname, path=None, target=None):
-        if _is_blocked_mlp_reference_name(fullname):
+        if _is_blocked_lab_reference_name(fullname):
             raise ImportError(_REFERENCE_IMPORT_MESSAGE)
         return None
 
@@ -403,8 +356,8 @@ def _hidden_modules(names: tuple[str, ...]):
 
 
 @contextmanager
-def _blocked_mlp_reference_imports():
-    finder = _BlockedMlpReferenceFinder()
+def _blocked_lab_reference_imports():
+    finder = _BlockedLabReferenceFinder()
     sys.meta_path.insert(0, finder)
     try:
         yield
@@ -424,26 +377,33 @@ def _source_reference_overrides(candidate_ns: dict[str, object]) -> set[str]:
         raise TypeError("REFERENCE_OVERRIDES must be an iterable of function names") from error
 
 
-def _run_mlp_bundle(
+def _run_lab_bundle(
     source: str,
     bundle: dict,
     runtime: str,
     stage: str,
     reference_overrides: set[str] | None = None,
 ) -> dict:
-    if stage not in MLP_CHECKPOINTS:
-        raise ValueError(f"unknown MLP checkpoint: {stage}")
+    lab = bundle["exercise_id"]
+    if lab not in _LAB_PUBLIC_MODULE or bundle["kind"] != f"{lab}_lab":
+        raise ValueError(f"unknown modeling lab: {lab}")
+    if stage not in bundle["checkpoints"]:
+        raise ValueError(f"unknown {lab.upper()} checkpoint: {stage}")
+    prefix = f"browser_gym.labs.{lab}"
+    public = f"{prefix}.{_LAB_PUBLIC_MODULE[lab]}"
+    reference = f"{prefix}.reference"
+    checks_module = f"{prefix}.checks"
     result = {"status": "failed", "checks": [], "error": None,
               "checker_version": bundle["checker_version"], "runtime": runtime,
               "package_identity": _package_identity(runtime),
               "fixture_id": bundle.get("fixture_id", f"canonical-{bundle['exercise_id']}"),
               "stage": stage, "checkpoint": stage, "evidence": {},
               "reference_overrides": [], "substitutions": []}
-    candidate_ns = {"__name__": "__dojo_candidate__", "__builtins__": _mlp_candidate_builtins()}
-    module_snapshot, parent_snapshot = _snapshot_modules(_mlp_module_names(bundle))
+    candidate_ns = {"__name__": "__dojo_candidate__", "__builtins__": _lab_candidate_builtins()}
+    module_snapshot, parent_snapshot = _snapshot_modules(("browser_gym", "browser_gym.labs", prefix, public, reference, checks_module))
     try:
-        _install_mlp_bundle_modules(bundle, _mlp_candidate_module_names(bundle))
-        with _hidden_modules(_BLOCKED_MLP_REFERENCE_MODULES), _blocked_mlp_reference_imports():
+        _install_module(public, bundle["modules"][public])
+        with _hidden_modules(_BLOCKED_REFERENCE_MODULES), _blocked_lab_reference_imports():
             exec(compile(source, "solution.py", "exec"), candidate_ns)
         candidate = {
             name: candidate_ns[name]
@@ -451,13 +411,12 @@ def _run_mlp_bundle(
             if name in candidate_ns
         }
         overrides = set(reference_overrides or set()) | _source_reference_overrides(candidate_ns)
-        _install_mlp_bundle_modules(bundle, _mlp_checker_module_names(bundle))
-        checks = sys.modules["browser_gym.labs.mlp.checks"]
+        reference_module = _install_module(reference, bundle["modules"][reference])
+        checks = _install_module(checks_module, bundle["modules"][checks_module])
         collectors = {name: _CallSamples(fn, name) for name, fn in candidate.items() if callable(fn)}
         observed_candidate = {**candidate, **collectors}
-        with _hidden_modules(_BLOCKED_MLP_REFERENCE_MODULES), _blocked_mlp_reference_imports():
+        with _hidden_modules(_BLOCKED_REFERENCE_MODULES), _blocked_lab_reference_imports():
             checkpoint_result = checks.run_checkpoint(stage, observed_candidate, reference_overrides=overrides)
-        reference_module = sys.modules["browser_gym.labs.mlp.reference"]
         owned_check = checkpoint_result["checks"][-1]
         owned_check["samples"] = [sample for name, collector in collectors.items()
                                   for sample in collector.finish(getattr(reference_module, name, None))]

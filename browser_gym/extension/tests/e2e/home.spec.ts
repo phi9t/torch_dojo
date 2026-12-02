@@ -37,10 +37,9 @@ function home(page: Page) {
   return page.getByRole('region', { name: 'Workouts', exact: true });
 }
 
-test('the site root opens a home page of every workout, grouped by topic', async ({ page }) => {
+test('the coding library opens every workout, grouped by topic', async ({ page }) => {
   await seedReps(page, [seededRep('0059', daysAgo(3), 252)]);
-  // The site root, under any Pages prefix in the base URL.
-  await page.goto('./');
+  await page.goto('lab/');
   await expect(home(page)).toBeVisible({ timeout: 60_000 });
   await expect(page).not.toHaveURL(/exercise=/);
   for (const topic of ['Training', 'Evaluation', 'Geometry', 'Sensors']) {

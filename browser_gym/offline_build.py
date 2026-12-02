@@ -283,9 +283,10 @@ def _build_site(paths: Paths) -> None:
 
 
 def _copy_gym_assets(paths: Paths) -> None:
-    fundamentals = paths.dist / "fundamentals"
-    fundamentals.mkdir(exist_ok=True)
-    shutil.copy2(paths.root.parent / "site" / "fundamentals" / "index.html", fundamentals)
+    site = paths.root.parent / "site"
+    shutil.copy2(site / "index.html", paths.dist / "index.html")
+    for route in ("fundamentals", "arcade", "workshop"):
+        shutil.copytree(site / route, paths.dist / route, dirs_exist_ok=True)
     gym_assets = paths.dist / "gym-assets"
     checker_dir = gym_assets / "checkers"
     checker_dir.mkdir(parents=True, exist_ok=True)
@@ -363,6 +364,7 @@ def _manifest(paths: Paths, lock: dict) -> dict:
     pypi_index = _read_json(paths.dist / "pypi" / "all.json")
     assets = []
     for rel in [
+        "index.html",
         "fundamentals/index.html",
         "jupyter-lite.json",
         "service-worker.js",
@@ -379,6 +381,10 @@ def _manifest(paths: Paths, lock: dict) -> dict:
         "gym-assets/pypi/all.json",
     ]:
         assets.append(_asset_entry(paths.dist, paths.dist / rel))
+    for route in ("arcade", "workshop"):
+        for asset in sorted((paths.dist / route).rglob("*")):
+            if asset.is_file():
+                assets.append(_asset_entry(paths.dist, asset))
     for wheel in sorted((paths.dist / "pypi").glob("*.whl")):
         assets.append(_asset_entry(paths.dist, wheel))
     for wheel in sorted((paths.dist / "gym-assets" / "pypi").glob("*.whl")):

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Torch Dojo</title>
+  <script id="jupyter-config-data" type="application/json" data-jupyter-lite-root=".">{}</script>
+  <script type="module">
+    if (location.search || location.hash) {
+      await import('./config-utils.js');
+    } else {
+      location.replace(new URL('arcade/', document.baseURI));
+    }
+  </script>
+</head>
+<body>
+  <h1>Torch Dojo</h1>
+  <a href="arcade/">Play the Fundamentals Arcade</a>
+  <a href="workshop/">Open the Transformer Workshop</a>
+  <a href="lab/">Browse coding workouts</a>
+</body>
+</html>

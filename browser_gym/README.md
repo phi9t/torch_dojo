@@ -1,7 +1,7 @@
 # Browser ML Coding Gym
 
-This standalone directory builds a JupyterLite site with 30 dojo workouts and
-the NumPy MLP modeling lab, grouped on the home page by topic:
+This standalone directory builds a JupyterLite site with 34 dojo workouts and
+two NumPy modeling labs, grouped on the home page by topic:
 
 | Topic | Workouts |
 | --- | --- |
@@ -13,12 +13,13 @@ the NumPy MLP modeling lab, grouped on the home page by topic:
 | Parsing | `0035`, `0072`, `0078`, `0079` |
 | Reinforcement learning | `0082`, `0083`, `0091` |
 | Systems | `0080` |
+| Transformer Workshop | `0133` tensor tape, `0134` next-token loss, `0135` attention backward, `0136` decoder block, MicroGPT lab |
 
 These are the exercises that run on NumPy and the standard library; the
 PyTorch exercises need the native workflow, since Pyodide has no PyTorch. The
 dojo notebooks and checker bundles are generated from the current tagged
-question and eval scripts in `dojo/`; the MLP lab is generated from canonical
-Python sources under `browser_gym/labs/mlp/`. A workout without a lesson in
+question and eval scripts in `dojo/`; the modeling labs are generated from canonical
+Python sources under `browser_gym/labs/`. A workout without a lesson in
 `browser_gym/lessons/` simply has no Explore panels. To add one, give it an
 entry in `QUALIFIED_DOJO_EXERCISES` in `build_catalog.py` (topic first in
 `concepts`), a typed brief and drills, and a row in
@@ -29,6 +30,8 @@ make -C browser_gym setup
 make -C browser_gym build
 make -C browser_gym serve
 ```
+
+Open `http://localhost:8000/` to play the Fundamentals Arcade. Continue at `/workshop/` for longer implementations, or open `/lab/?exercise=microgpt` to train and debug a tiny autoregressive model.
 
 Open `http://localhost:8000/lab/` for the attention mixer. Change the token scores, masks and temperature, try a color challenge, or compare naïve and stable softmax on extreme scores. Learning paths connect each visual lesson to an implementation workout and its production guide.
 

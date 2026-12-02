@@ -22,8 +22,8 @@ build:
 	cp -R build/lessons dist/gym-assets/
 	cp build/catalog.json build/motifs.json dist/gym-assets/
 	cp check_runtime.py checker-worker.js dist/gym-assets/
-	mkdir -p dist/fundamentals
-	cp ../site/fundamentals/index.html dist/fundamentals/
+	cp ../site/index.html dist/
+	cp -R ../site/fundamentals ../site/arcade ../site/workshop dist/
 
 offline-build:
 	$(PYTHON) offline_build.py
@@ -33,7 +33,7 @@ serve:
 	$(PYTHON) -m http.server 8000 --directory dist
 
 test:
-	PYTHONPATH=.. $(PYTHON) -m pytest tests labs/mlp/test_checks.py -q
+	PYTHONPATH=.. $(PYTHON) -m pytest tests labs -q
 	npm --prefix extension run typecheck
 	npm --prefix extension test
 	npm --prefix extension run test:e2e
