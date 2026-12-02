@@ -31,7 +31,7 @@ class EvalDataTests(TestCase):
         self.assertTrue(torch.equal(result.inputs['x'], torch.tensor([2., 3.])))
 
     def test_retrieval_isolated_and_replay_keeps_errors_and_fresh_aliases(self):
-        with TemporaryDirectory(dir=Path.cwd() / 'target') as directory:
+        with TemporaryDirectory() as directory:
             path = Path(directory) / '0000_isolated_eval.py'
             path.write_text('''from torch_judge import EvalCase
 import torch
@@ -86,7 +86,7 @@ raise RuntimeError('runner ran')
 
     def test_replay_rebuilds_module_state_and_saved_answer_skips_exploration(self):
         from torch_judge import evaluate
-        with TemporaryDirectory(dir=Path.cwd() / 'target') as directory:
+        with TemporaryDirectory() as directory:
             path = Path(directory) / '0001_modules_eval.py'
             path.write_text('''import torch
 from torch_judge import EvalCase
@@ -151,3 +151,14 @@ raise RuntimeError('exploration ran')
         self.assertTrue(compare(case, np.bool_(True)).passed)
         case = EvalCase('float', 'baseline', 'Floating tolerance is retained.', {}, 1.)
         self.assertTrue(compare(case, 1. + 1e-7).passed)
+
+    def test_wrong_numpy_mask_or_integer_array_returns_exact_comparison_diagnostics(self):
+        for expected, actual in ((np.array([True]), np.array([False])),
+                                 (np.array([255], dtype=np.uint8), np.array([0], dtype=np.uint8)),
+                                 (np.array([2**60]), np.array([2**60 + 1]))):
+            with self.subTest(dtype=expected.dtype):
+                case = EvalCase('discrete', 'baseline', 'Exact discrete output.', {}, expected)
+                self.assertTrue(compare(case, expected.copy()).passed)
+                result = compare(case, actual)
+                self.assertFalse(result.passed)
+                self.assertIn('exact comparison', result.diagnostics[0])

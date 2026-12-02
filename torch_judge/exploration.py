@@ -80,9 +80,11 @@ def compare_values(actual: Any, expected: Any, *, atol=1e-6, rtol=1e-5, path='ou
             errors.append(f'{path}: dtype {actual.dtype} != {expected.dtype}')
         if actual.shape != expected.shape:
             return errors + [f'{path}: shape {actual.shape} != {expected.shape}']
-        equal = (np.array_equal(actual, expected) if expected.dtype.kind in 'biu'
-                 else np.allclose(actual, expected, atol=atol, rtol=rtol, equal_nan=True))
-        if not equal:
+        if expected.dtype.kind in 'biu':
+            if not np.array_equal(actual, expected):
+                errors.append(f'{path}: integer/bool values differ (exact comparison)')
+            return errors
+        if not np.allclose(actual, expected, atol=atol, rtol=rtol, equal_nan=True):
             errors.append(f'{path}: values differ; max absolute error={np.max(np.abs(actual - expected)) if actual.size else 0:g}')
         return errors
     if isinstance(expected, dict):

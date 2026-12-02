@@ -10,6 +10,54 @@ Keep the [NumPy / PyTorch cheatsheet](docs/practice/numpy-torch-cheatsheet.md) n
 
 For convolution, use the focused [dense Conv2D](docs/practice/conv2d-cheatsheet.md) and [submanifold Conv2D/Conv3D](docs/practice/submanifold-conv-cheatsheet.md) cheatsheets.
 
+## Start practicing
+
+From a fresh checkout with uv and Make, install the CPU environment and find a workout:
+
+```bash
+make install-cpu
+source .venv/bin/activate
+python -m torch_judge list attention
+python -m torch_judge check 132 --reference
+```
+
+Open [workout 132](dojo/0132_vocab_parallel_cross_entropy.py), predict the probability in the first drill, then implement the function in the `# %% [answer]` cell. Save and run:
+
+```bash
+python -m torch_judge check 132
+python -m torch_judge check 132 --stage production
+```
+
+The first command checks the saved answer at baseline. Production also runs the follow-up and baseline checks. Use `list` without a search term to see every question path. If you use Emacs or Jupyter, run the same question's `# %%` cells in order and call `check(...)` on the live definition. For CUDA and Jupyter, see [Start GPU Jupyter](#start-gpu-jupyter).
+
+The practice loop is edit, check, understand the failure, and revise. The scripts keep ordinary top-level Python code so Emacs and Jupyter can run cells interactively. The learner's editable cell is marked `# %% [answer]`; add a `# %% [setup]` cell when your answer needs top-level constants or helper definitions during saved-file evaluation. No `main()` function is needed.
+
+The neighboring `_eval.py` file holds the reference implementation and named `verify_*` functions. Some verifiers use Hypothesis to explore generated edge cases and shrink failures to small examples. Run the script from `dojo/` to check the reference, or pass `--candidate` to test the answer you wrote in the question script:
+
+```bash
+cd dojo
+python 0042_pixel_centers_eval.py
+python 0042_pixel_centers_eval.py --candidate
+```
+
+The runner loads top-level imports outside drill cells and tagged setup/answer cells from the saved question script, so its teaching probes do not run during `--candidate`. Interactive `check(...)` uses the current kernel definition. It loads the eval script's `# %% [verifiers]` cell and earlier imports without executing the reference implementation. Both commands exit nonzero when a check fails. From the repository root, `make eval` checks every reference implementation and `make test` checks the shared runner. The native verifier functions leave room for future formal verification experiments without adding such a dependency today.
+
+The 132 workouts use three cumulative stages: `baseline`, `followup`, and `production`. Keep editing the same `# %% [answer]` cell as you advance. In a kernel, run `check("0006_multihead_attention_eval.py", stage="baseline")`, then select `followup` and `production` when ready. From the shell, `python 0006_multihead_attention_eval.py --candidate` checks baseline, and `--candidate --stage production` checks every stage. Running the eval script without `--candidate` checks all reference verifiers.
+
+The [staged quality spec](docs/specs/staged-dojo-quality.md) defines the quality bar. A production stage sets a concrete kernel contract for that problem: relevant validation, numerical behavior, shapes, dtype/device semantics, memory, and reproducibility. It does not imply that every exercise needs a service or GPU benchmark.
+
+For the softmax → k-means → geometry path, follow the [workout guide](docs/practice/softmax-to-geometry.md). Start with #2 and #59, including #59's short indexing-and-shapes workout; then practice gathering and accumulating repeated destinations in #61 before voxel pooling and geometry. Each step uses a tiny example → predict shapes/values → implement → adversarial tests. Hints stay separate from the reference solutions.
+
+For the MoE path, start with [top-k routing](dojo/0028_moe.py), then work through [router variants](dojo/0095_router_variants.py) to [one training update](dojo/0102_tiny_moe_update.py) in number order. The [implementation survey](docs/research/moe-implementations-primary-survey.md) explains which model and training-system behavior motivated each original workout.
+
+For an ML-systems practice session, use these three workouts in order. Each has an independent dense or full-batch oracle.
+
+| Workout | What to predict before writing code |
+| --- | --- |
+| [#31 · Gradient accumulation](dojo/0031_gradient_accumulation.py) | One microbatch has one example and the next has three. How should their mean losses contribute to the update? |
+| [#124 · Packed attention](dojo/0124_packed_attention.py) | Which keys can the first token of the second packed sequence see under a causal mask? |
+| [#132 · Vocabulary-parallel cross-entropy](dojo/0132_vocab_parallel_cross_entropy.py) | A rank owns the target class. What does it still need from its peers to compute the loss and its gradient? |
+
 ## Start GPU Jupyter
 
 From this checkout, start the GPU Jupyter insula with [mise](https://mise.jdx.dev/):
@@ -27,36 +75,6 @@ mise run jupyter:stop   # Clean up kernels and stop the server
 ```
 
 On a new machine, build the CUDA rootfs once with `insula/rootfs/build.sh`; the launcher requires a selected rootfs, Python 3, tmux, bubblewrap, and an NVIDIA GPU with host drivers. If mise asks to trust this checkout, run `mise trust`. Without mise, use `insula/jupyter_rootfs/run_server.sh` directly. See [GPU Jupyter insulas](#gpu-jupyter-insulas) for the build and Emacs attachment workflow.
-
-## Start practicing
-
-Install once from the repository root in a Python environment with PyTorch and NumPy:
-
-```bash
-python -m pip install -e .
-cd dojo
-```
-
-Open `0042_pixel_centers.py` (or any question script) in an editor with a Jupyter kernel. Work through its `# %%` sections: predict the probe, plan the tensor operations, fill in the function, try the example, then run `check(...)`. You can also run a question as a Python script after filling in the answer.
-
-The practice loop is edit, check, understand the failure, and revise. The scripts keep ordinary top-level Python code so Emacs and Jupyter can run cells interactively. The learner's editable cell is marked `# %% [answer]`; add a `# %% [setup]` cell when your answer needs top-level constants or helper definitions during saved-file evaluation. No `main()` function is needed.
-
-The neighboring `_eval.py` file holds the reference implementation and named `verify_*` functions. Some verifiers use Hypothesis to explore generated edge cases and shrink failures to small examples. Run the script from `dojo/` to check the reference, or pass `--candidate` to test the answer you wrote in the question script:
-
-```bash
-python 0042_pixel_centers_eval.py
-python 0042_pixel_centers_eval.py --candidate
-```
-
-The runner loads top-level imports outside drill cells and tagged setup/answer cells from the saved question script, so its teaching probes do not run during `--candidate`. Interactive `check(...)` uses the current kernel definition. It loads the eval script's `# %% [verifiers]` cell and earlier imports without executing the reference implementation. Both commands exit nonzero when a check fails. From the repository root, `make eval` checks every reference implementation and `make test` checks the shared runner. The native verifier functions leave room for future formal verification experiments without adding such a dependency today.
-
-The 131 workouts use three cumulative stages: `baseline`, `followup`, and `production`. Keep editing the same `# %% [answer]` cell as you advance. In a kernel, run `check("0006_multihead_attention_eval.py", stage="baseline")`, then select `followup` and `production` when ready. From the shell, `python 0006_multihead_attention_eval.py --candidate` checks baseline, and `--candidate --stage production` checks every stage. Running the eval script without `--candidate` checks all reference verifiers.
-
-The [staged quality spec](docs/specs/staged-dojo-quality.md) defines the quality bar. A production stage sets a concrete kernel contract for that problem: relevant validation, numerical behavior, shapes, dtype/device semantics, memory, and reproducibility. It does not imply that every exercise needs a service or GPU benchmark.
-
-For the softmax → k-means → geometry path, follow the [workout guide](docs/practice/softmax-to-geometry.md). Start with #2 and #59, including #59's short indexing-and-shapes workout; then practice gathering and accumulating repeated destinations in #61 before voxel pooling and geometry. Each step uses a tiny example → predict shapes/values → implement → adversarial tests. Hints stay separate from the reference solutions.
-
-For the MoE path, start with [top-k routing](dojo/0028_moe.py), then work through [router variants](dojo/0095_router_variants.py) to [one training update](dojo/0102_tiny_moe_update.py) in number order. The [implementation survey](docs/research/moe-implementations-primary-survey.md) explains which model and training-system behavior motivated each original workout.
 
 ## Keep the patterns
 
@@ -180,6 +198,24 @@ For why #111 resizes ViT position embeddings and keeps prefix tokens fixed, see 
 | 100 | Capacity Admission | [0100_capacity_admission.py](dojo/0100_capacity_admission.py) | [0100_capacity_admission_eval.py](dojo/0100_capacity_admission_eval.py) |
 | 101 | Sparse Dispatch | [0101_sparse_dispatch.py](dojo/0101_sparse_dispatch.py) | [0101_sparse_dispatch_eval.py](dojo/0101_sparse_dispatch_eval.py) |
 | 102 | Tiny MoE Training Update | [0102_tiny_moe_update.py](dojo/0102_tiny_moe_update.py) | [0102_tiny_moe_update_eval.py](dojo/0102_tiny_moe_update_eval.py) |
+| 103 | Multi-Camera Projection | [0103_multi_camera_project.py](dojo/0103_multi_camera_project.py) | [0103_multi_camera_project_eval.py](dojo/0103_multi_camera_project_eval.py) |
+| 104 | Bilinear Camera Feature Sampling | [0104_bilinear_features.py](dojo/0104_bilinear_features.py) | [0104_bilinear_features_eval.py](dojo/0104_bilinear_features_eval.py) |
+| 105 | Masked View Fusion | [0105_masked_view_fusion.py](dojo/0105_masked_view_fusion.py) | [0105_masked_view_fusion_eval.py](dojo/0105_masked_view_fusion_eval.py) |
+| 106 | Point Decoration | [0106_point_decoration.py](dojo/0106_point_decoration.py) | [0106_point_decoration_eval.py](dojo/0106_point_decoration_eval.py) |
+| 107 | Sparse Voxel and Pillar Pooling | [0107_voxel_pillar_pool.py](dojo/0107_voxel_pillar_pool.py) | [0107_voxel_pillar_pool_eval.py](dojo/0107_voxel_pillar_pool_eval.py) |
+| 108 | BEV Scatter | [0108_bev_scatter.py](dojo/0108_bev_scatter.py) | [0108_bev_scatter_eval.py](dojo/0108_bev_scatter_eval.py) |
+| 109 | Camera and LiDAR Features to BEV | [0109_perception_bev.py](dojo/0109_perception_bev.py) | [0109_perception_bev_eval.py](dojo/0109_perception_bev_eval.py) |
+| 110 | Dense Feature Layout | [0110_dense_feature_layout.py](dojo/0110_dense_feature_layout.py) | [0110_dense_feature_layout_eval.py](dojo/0110_dense_feature_layout_eval.py) |
+| 111 | Resize a Positional Grid | [0111_position_grid.py](dojo/0111_position_grid.py) | [0111_position_grid_eval.py](dojo/0111_position_grid_eval.py) |
+| 112 | Frozen Feature Adapter | [0112_frozen_feature_adapter.py](dojo/0112_frozen_feature_adapter.py) | [0112_frozen_feature_adapter_eval.py](dojo/0112_frozen_feature_adapter_eval.py) |
+| 113 | BEV Cross-Attention | [0113_bev_cross_attention.py](dojo/0113_bev_cross_attention.py) | [0113_bev_cross_attention_eval.py](dojo/0113_bev_cross_attention_eval.py) |
+| 114 | Collision-Safe Scatter Sum | [0114_scatter_sum.py](dojo/0114_scatter_sum.py) | [0114_scatter_sum_eval.py](dojo/0114_scatter_sum_eval.py) |
+| 115 | Per-Group Shares | [0115_group_shares.py](dojo/0115_group_shares.py) | [0115_group_shares_eval.py](dojo/0115_group_shares_eval.py) |
+| 116 | Row-Major Flat Addresses | [0116_flat_addresses.py](dojo/0116_flat_addresses.py) | [0116_flat_addresses_eval.py](dojo/0116_flat_addresses_eval.py) |
+| 117 | Compact and Restore with an Inverse Map | [0117_compact_with_inverse.py](dojo/0117_compact_with_inverse.py) | [0117_compact_with_inverse_eval.py](dojo/0117_compact_with_inverse_eval.py) |
+| 118 | Group Coordinate Rows | [0118_group_rows.py](dojo/0118_group_rows.py) | [0118_group_rows_eval.py](dojo/0118_group_rows_eval.py) |
+| 119 | Pillar Rows to BEV | [0119_pillars_to_bev.py](dojo/0119_pillars_to_bev.py) | [0119_pillars_to_bev_eval.py](dojo/0119_pillars_to_bev_eval.py) |
+| 120 | Gather Rows and Scatter-Add Backward | [0120_gather_rows.py](dojo/0120_gather_rows.py) | [0120_gather_rows_eval.py](dojo/0120_gather_rows_eval.py) |
 | 121 | Submanifold Sparse Convolution | [0121_submanifold_conv.py](dojo/0121_submanifold_conv.py) | [0121_submanifold_conv_eval.py](dojo/0121_submanifold_conv_eval.py) |
 | 122 | Flash Attention with Recomputing Backward | [0122_flash_attention_backward.py](dojo/0122_flash_attention_backward.py) | [0122_flash_attention_backward_eval.py](dojo/0122_flash_attention_backward_eval.py) |
 | 123 | Split-KV Attention Merge | [0123_split_kv_attention.py](dojo/0123_split_kv_attention.py) | [0123_split_kv_attention_eval.py](dojo/0123_split_kv_attention_eval.py) |
@@ -191,6 +227,7 @@ For why #111 resizes ViT position embeddings and keeps prefix tokens fixed, see 
 | 129 | Masked Huber Loss and Gradient (NumPy) | [0129_masked_huber_grad.py](dojo/0129_masked_huber_grad.py) | [0129_masked_huber_grad_eval.py](dojo/0129_masked_huber_grad_eval.py) |
 | 130 | Point-to-Voxel Feature Mean (NumPy) | [0130_voxel_feature_mean.py](dojo/0130_voxel_feature_mean.py) | [0130_voxel_feature_mean_eval.py](dojo/0130_voxel_feature_mean_eval.py) |
 | 131 | History Points to Ego Frame (NumPy) | [0131_history_to_ego_frame.py](dojo/0131_history_to_ego_frame.py) | [0131_history_to_ego_frame_eval.py](dojo/0131_history_to_ego_frame_eval.py) |
+| 132 | Vocabulary-Parallel Cross-Entropy | [0132_vocab_parallel_cross_entropy.py](dojo/0132_vocab_parallel_cross_entropy.py) | [0132_vocab_parallel_cross_entropy_eval.py](dojo/0132_vocab_parallel_cross_entropy_eval.py) |
 
 Exercises 125–131 are a seven-problem NumPy practice set (masked attention, contrastive loss, Conv2D, box IoU, Huber with a manual gradient, voxel averaging, ego-frame transforms). Do them in order; each question states its hand-checkable example and a time budget, and each eval carries baseline, follow-up and production checks.
 

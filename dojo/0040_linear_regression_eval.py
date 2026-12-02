@@ -24,7 +24,8 @@ class LinearRegression:
         self._validate(X, y)
         with torch.no_grad():
             design = torch.cat((X, torch.ones(X.shape[0], 1, dtype=X.dtype, device=X.device)), dim=1)
-            theta = torch.linalg.lstsq(design, y).solution
+            # SVD also gives a minimum-norm solution when columns are dependent.
+            theta = torch.linalg.pinv(design) @ y
             return theta[:-1], theta[-1]
 
     def gradient_descent(self, X, y, lr=0.01, steps=1000):

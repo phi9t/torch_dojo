@@ -89,6 +89,10 @@ def check(eval_file: str | Path, implementation: Any | None = None, *, stage: st
             return False
         implementation = namespace[name]
 
+    return _run_verifiers(path, implementation, verifiers)
+
+
+def _run_verifiers(path: Path, implementation: Any, verifiers: list[tuple[str, Any]]) -> bool:
     passed = 0
     print(f"Testing {path.stem.removesuffix('_eval')}: {len(verifiers)} checks")
     for label, verifier in verifiers:
@@ -114,9 +118,14 @@ def check(eval_file: str | Path, implementation: Any | None = None, *, stage: st
     return passed == len(verifiers)
 
 
+def question_path(eval_path: Path) -> Path:
+    """Return the question script paired with a numbered eval script."""
+    return eval_path.with_name(eval_path.name.removesuffix("_eval.py") + ".py")
+
+
 def _candidate_from_question(eval_path: Path, name: str) -> Any:
     """Load saved setup and answer cells while skipping teaching probes."""
-    question = eval_path.with_name(eval_path.name.removesuffix("_eval.py") + ".py")
+    question = question_path(eval_path)
     script = TaggedScript(question.read_text(), question)
     namespace: dict[str, Any] = {"__name__": "__dojo_candidate__", "__file__": str(question)}
     exec(script.answer().compile(), namespace)
@@ -155,6 +164,5 @@ def evaluate(
         if stage is None and any(_verifier_stage(label) is not None for label, _ in verifiers):
             stage = "baseline"
         implementation = _candidate_from_question(path, name)
-    else:
-        implementation = reference
-    return check(path, implementation, stage=stage)
+        return _run_verifiers(path, implementation, _selected_verifiers(verifiers, stage))
+    return check(path, reference, stage=stage)
