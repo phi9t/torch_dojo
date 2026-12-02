@@ -1,4 +1,4 @@
-import { isFinished, resultStage, type StageOrder, type StagedResult } from './seals';
+import { creditedStages, isFinished, type StageOrder, type StagedResult } from './seals';
 
 /**
  * A split is the rep's active time when a stage first passed (GLOSSARY: Split).
@@ -15,11 +15,7 @@ export interface SplitRep {
 export function repSplits(rep: SplitRep, stages: string[], order: StageOrder): Splits {
   const splits: Splits = {};
   for (const receipt of rep.receipts) {
-    if (receipt.status !== 'passed') continue;
-    const index = resultStage(stages, receipt.result);
-    if (index < 0) continue;
-    const passed = order === 'independent' ? [stages[index]] : stages.slice(0, index + 1);
-    for (const stage of passed) {
+    for (const stage of creditedStages(stages, receipt, order)) {
       if (!(stage in splits)) splits[stage] = receipt.activeSecondsAtCheck ?? null;
     }
   }
