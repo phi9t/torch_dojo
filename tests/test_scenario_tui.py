@@ -260,6 +260,10 @@ class ScenarioAppTest(unittest.IsolatedAsyncioTestCase):
                 self.assertLess(len(app.query_one('#result').lines), narrow_result)
                 self.assertLess(len(app.query_one('#emacs-log').lines), narrow_log)
 
+                # A scheduled refresh may be delivered midway through teardown.
+                await app.query_one('#emacs-log').remove()
+                app._refresh_logs()
+
     async def test_tab_reaches_notebook_panes_and_controls(self):
         class Worker:
             def request(self, command, args=None):
