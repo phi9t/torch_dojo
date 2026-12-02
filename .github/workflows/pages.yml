@@ -40,10 +40,6 @@ jobs:
         env:
           DOJO_BASE_URL: /${{ github.event.repository.name }}/
         run: make -C browser_gym offline-build
-      - name: Add the Dojo Fundamentals teaching page
-        run: |
-          mkdir -p browser_gym/dist/fundamentals
-          cp site/fundamentals/index.html browser_gym/dist/fundamentals/index.html
       - name: Verify lessons and checking under the Pages prefix
         env:
           DOJO_REPO_NAME: ${{ github.event.repository.name }}
@@ -56,6 +52,10 @@ jobs:
           curl --fail --retry 5 --retry-connrefused --retry-delay 1 "http://localhost:8000/$DOJO_REPO_NAME/lab/" > /dev/null
           node browser_gym/extension/tests/pages-smoke.cjs "http://localhost:8000/$DOJO_REPO_NAME/lab/"
           node browser_gym/extension/tests/fundamentals-smoke.cjs "http://localhost:8000/$DOJO_REPO_NAME/fundamentals/"
+          cd browser_gym/extension
+          export DOJO_PREFIX="/$DOJO_REPO_NAME"
+          export DOJO_CHROME_PATH="$(node -p "require('playwright').chromium.executablePath()")"
+          npx playwright test playground.spec.ts production_guide.spec.ts workspace_explorer.spec.ts
       - uses: actions/upload-pages-artifact@v3
         with:
           path: browser_gym/dist

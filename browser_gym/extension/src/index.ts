@@ -30,6 +30,8 @@ import { VerifierGrid } from './verifierGrid';
 import { ThemeToggle } from './theme';
 import { nextUp, workoutStats } from './home';
 import { HomePage } from './homePage';
+import { ProductionGuide, type ProductionCase } from './productionGuide';
+import type { ReferenceStep } from './referenceWalkthrough';
 import { MotifPanel } from './motifPanel';
 import type { Motif } from './review';
 import { WorkoutSwitcher } from './switcher';
@@ -46,6 +48,8 @@ interface CatalogEntry {
   solution?: string;
   stages?: string[];
   stage_order?: StageOrder;
+  production_case?: ProductionCase;
+  reference_steps?: ReferenceStep[];
   drills?: DrillCard[];
   concepts?: string[];
   previous?: { id: string; title: string };
@@ -263,6 +267,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       stages,
       stageOrder,
       drills: exercise.drills ?? [],
+      results: panel,
       typeset: node => { void rendermime.latexTypesetter?.typeset(node); },
       onPrediction: (drill, text) => {
         // Predictions belong to the rep; save shortly after typing pauses.
@@ -427,6 +432,21 @@ const plugin: JupyterFrontEndPlugin<void> = {
     });
     renderCheckLabel();
 
+    const productionGuide = stageOrder === 'cumulative' && stages.includes('production')
+      ? new ProductionGuide(exercise.id, exercise.title, exercise.production_case, {
+        source: referenceSolution, steps: exercise.reference_steps ?? [], hints,
+        recordReveal: () => recordAssistance('solution', 0)
+      }, () => {
+        stageSelect.value = 'production';
+        stageSelect.dispatchEvent(new Event('change'));
+        stageSelect.scrollIntoView({ block: 'nearest' });
+        stageSelect.focus({ preventScroll: true });
+      }) : undefined;
+    if (productionGuide) {
+      const header = bench.node.querySelector('.dojo-problem-header')!;
+      header.insertBefore(productionGuide.trigger, header.querySelector('.dojo-tablist'));
+    }
+
     const notesLabel = document.createElement('label');
     notesLabel.textContent = 'Rep notes';
     notesLabel.htmlFor = 'torch-dojo-notes';
@@ -485,12 +505,13 @@ const plugin: JupyterFrontEndPlugin<void> = {
     void fetch(new URL(exercise.checker, assets))
       .then(response => response.ok ? response.json() as Promise<{ verifiers?: Array<{ name: string; source: string }>; helpers?: string; program?: string }> : undefined)
       .then(bundle => {
+        productionGuide?.setVerifiers(bundle?.verifiers);
         if (!bundle?.verifiers) return;
         grid.setVerifiers(stageVerifiers(stages, bundle.verifiers.map(item => item.name)));
         // A failure points at the line of the check (or helper) that failed.
         grid.setSources({ verifiers: Object.fromEntries(bundle.verifiers.map(item => [item.name, item.source])), helpers: bundle.helpers, program: bundle.program });
       })
-      .catch(() => { /* The grid still shows every verifier a check reports. */ });
+      .catch(() => { productionGuide?.setVerifiers(); });
 
     const readout = document.createElement('p');
     readout.className = 'dojo-readout';
@@ -702,13 +723,6 @@ const plugin: JupyterFrontEndPlugin<void> = {
           if ('rendered' in cell && cell.rendered === false) cell.rendered = true;
         }
       }
-      const solution = answerView?.content.widgets.find(cell => {
-        const dojo = cell.model.metadata.dojo as { role?: string; exercise_id?: string } | undefined;
-        return dojo?.role === 'solution' && dojo.exercise_id === exercise.id;
-      });
-      if (solution?.node.isConnected && panel.parentElement !== solution.node) {
-        solution.node.append(panel);
-      }
     }
 
     /**
@@ -839,6 +853,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     }
 
     function setAttemptTransitionControlsDisabled(disabled: boolean): void {
+      bench.setEditorLocked(disabled);
       open.disabled = disabled;
       run.disabled = disabled;
       interrupt.disabled = disabled;
@@ -853,6 +868,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       importInput.disabled = disabled || checkInProgress;
       notes.disabled = disabled;
       stageSelect.disabled = disabled;
+      productionGuide?.setLocked(disabled);
       stop.disabled = disabled || !currentCheck;
       historyRegion.querySelectorAll<HTMLButtonElement>('button').forEach(button => {
         if (button.textContent?.startsWith('Resume rep')) button.disabled = disabled;
@@ -1123,6 +1139,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         shownHintCount = 0;
         hintsVisible = false;
         solutionVisible = false;
+        productionGuide?.reference?.reset();
         renderHints();
         solutionRegion.textContent = '';
         solutionRegion.style.display = 'none';
@@ -1453,6 +1470,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     app.commands.addKeyBinding({ command: 'torch-dojo:stop-check', keys: ['Accel .'], selector: '.dojo-bench' });
 
     void app.restored.then(async () => {
+      if (new URLSearchParams(window.location.search).get('view') === 'production') productionGuide?.show();
       try {
         await openExerciseNotebook();
         starterNotebook = await loadStarterNotebook();

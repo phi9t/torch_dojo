@@ -1,7 +1,9 @@
 import { CodeCell, type Cell } from '@jupyterlab/cells';
 import type { NotebookPanel } from '@jupyterlab/notebook';
 import { MessageLoop } from '@lumino/messaging';
+import { Signal } from '@lumino/signaling';
 import { Panel, Widget } from '@lumino/widgets';
+import { workspaceDivider } from './workspaceDivider';
 import { paneForCell, type Pane } from './cellPanes';
 import type { StageOrder } from './seals';
 import { keys, SHORTCUTS, withShortcut } from './shortcuts';
@@ -33,6 +35,7 @@ export interface BenchOptions {
   stages: string[];
   /** Cumulative stages unlock in order; a lab's checkpoints pass in any order. */
   stageOrder: StageOrder;
+  results: HTMLElement;
   drills: DrillCard[];
   /** Typesets `\(…\)` math in card text the way the notebook typesets markdown. */
   typeset: (node: HTMLElement) => void;
@@ -132,6 +135,7 @@ export class Bench extends Panel {
   private readonly tabCounts = new Map<BenchTab, HTMLSpanElement>();
   private readonly problemHost = new ViewHost('dojo-bench-viewhost');
   private readonly answerHost = new ViewHost('dojo-bench-viewhost');
+  private readonly answerNote = document.createElement('p');
   private readonly repsWidget: Widget;
   private readonly observers: MutationObserver[] = [];
   private readonly controlledCells = new WeakSet<Cell>();
@@ -203,9 +207,8 @@ export class Bench extends Panel {
     answerLabel.className = 'dojo-answer-label';
     const answerTitle = document.createElement('h2');
     answerTitle.textContent = 'Answer cell';
-    const answerNote = document.createElement('p');
-    answerNote.textContent = 'Python · Only this cell is checked.';
-    answerLabel.append(answerTitle, answerNote);
+    this.setEditorLocked(true);
+    answerLabel.append(answerTitle, this.answerNote);
     this.answerActions.className = 'dojo-answer-actions';
     this.expandToggle.type = 'button';
     this.expandToggle.className = 'dojo-expand-toggle';
@@ -220,7 +223,24 @@ export class Bench extends Panel {
     };
     answerHeader.append(answerLabel, backToProblem, this.expandToggle, this.answerActions);
     answer.addWidget(new Widget({ node: answerHeader }));
+    problem.id = 'dojo-problem-pane';
+    answer.id = 'dojo-answer-pane';
+    this.answerHost.id = 'dojo-editor-pane';
     answer.addWidget(this.answerHost);
+    const resultsPane = new Widget({ node: options.results });
+    resultsPane.addClass('dojo-results-pane');
+    options.results.setAttribute('aria-label', 'Workout results');
+    const outputDivider = workspaceDivider({
+      axis: 'y', label: 'Resize editor and results', first: this.answerHost.node,
+      second: options.results, container: answer.node, initial: 58
+    });
+    answer.addWidget(new Widget({ node: outputDivider }));
+    answer.addWidget(resultsPane);
+    const problemDivider = workspaceDivider({
+      axis: 'x', label: 'Resize problem and answer', first: problem.node,
+      second: answer.node, container: this.node, initial: 47
+    });
+    this.addWidget(new Widget({ node: problemDivider }));
     this.addWidget(answer);
 
     this.narrowNavigation.className = 'dojo-narrow-nav';
@@ -297,6 +317,13 @@ export class Bench extends Panel {
     this.setExpanded(this.expanded);
     this.setTabCount('drills', options.drills.length);
     this.showTab(this.tab);
+  }
+
+  /** Prevent typing into a transient notebook while the user's rep is being restored. */
+  setEditorLocked(locked: boolean): void {
+    this.answerHost.node.inert = locked;
+    this.answerHost.node.setAttribute('aria-busy', String(locked));
+    this.answerNote.textContent = locked ? 'Opening your rep…' : 'Python · Only this cell is checked.';
   }
 
   private jumpTo(node: HTMLElement): void {
@@ -581,7 +608,13 @@ export class Bench extends Panel {
       if (view === this.answerView && pane === 'answer' && cell instanceof CodeCell) cell.addClass('dojo-answer-cell');
       if (cell instanceof CodeCell && !owns(pane) && !this.mutedCells.has(cell)) {
         this.mutedCells.add(cell);
-        cell.outputArea.dispose();
+        // The widgets manager inspects both notebook views. Keep its output
+        // area alive, but only render shared-model changes in the owning view.
+        const output = cell.outputArea;
+        Signal.disconnectBetween(output.model, output);
+        cell.syncCollapse = false;
+        cell.outputHidden = true;
+        cell.disposed.connect(() => output.dispose());
       }
     }
   }

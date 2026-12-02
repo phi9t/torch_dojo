@@ -14,6 +14,8 @@ if (!classifierReferenceFunction) throw new Error('Could not find canonical clas
 const classifierReference = `import numpy as np\n${classifierReferenceFunction}`;
 
 test('0059 visual probe shows tensor evidence and updates loss without joining submitted source', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
   await page.goto('lab/?exercise=0059');
   await expect(page.locator('.jp-MarkdownCell h1').first()).toContainText('0059 · Stable Softmax Cross-Entropy');
 
@@ -51,6 +53,7 @@ test('0059 visual probe shows tensor evidence and updates loss without joining s
   await expect(loss).not.toHaveText(firstLoss ?? '');
   await expect(slider).toHaveValue('1.25');
   await expect(page.getByTestId('dojo-probe-runs')).toContainText('Probe runs: 2');
+  await expect(page.locator('#dojo-loss-plot')).toHaveCount(1);
   await expect(page.locator('#dojo-loss-plot')).toHaveAttribute('role', 'img');
   await page.locator('#dojo-loss-plot').focus();
   await expect(page.locator('#dojo-loss-plot')).toBeFocused();
@@ -75,6 +78,7 @@ test('0059 visual probe shows tensor evidence and updates loss without joining s
   await page.keyboard.insertText(reference);
   await page.getByRole('button', { name: /^Check (?!log)/ }).click();
   await expect(status).toContainText('PASSED · source SHA-256', { timeout: 120_000 });
+  expect(pageErrors).toEqual([]);
 });
 
 test('0060 opens directly and runs bounded classifier training only on explicit action', async ({ page }) => {

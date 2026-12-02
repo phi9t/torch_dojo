@@ -1,0 +1,272 @@
+{
+  "0030": {
+    "title": "Fast-forward the schedule",
+    "input": "step = 10³⁰\ntotal_steps = 1000\nmin_lr = 0.0002",
+    "question": "Where does the learning rate land?",
+    "choices": ["At the minimum", "Back at the warmup rate"],
+    "answer": 0,
+    "why": "After the schedule ends, the rate stays at 0.0002. A huge step should never restart a cosine cycle.",
+    "verifier": "reproducible_large_index"
+  },
+  "0035": {
+    "title": "Train a tokenizer on silence",
+    "input": "corpus = []\nrequested_merges = 3",
+    "question": "How many merges can it learn?",
+    "choices": ["Three placeholder merges", "Zero merges"],
+    "answer": 1,
+    "why": "An empty corpus contains no adjacent symbols. The merge table stays empty, and encoding an empty string yields an empty list.",
+    "verifier": "invalid_and_empty"
+  },
+  "0050": {
+    "title": "Backpropagate through 3,000 nodes",
+    "input": "y₀ = x\nyᵢ = yᵢ₋₁ + x  for i = 1…2999",
+    "question": "What gradient reaches x?",
+    "choices": ["1", "3000"],
+    "answer": 1,
+    "why": "Each addition contributes another x. An iterative reverse traversal can accumulate all 3,000 contributions without exhausting the Python call stack.",
+    "verifier": "deep_graph_is_iterative"
+  },
+  "0059": {
+    "title": "Shift a row of logits",
+    "input": "logits  [1000, 1001]  →  [1009, 1010]\ntarget  class 1",
+    "question": "What happens to the loss and gradient?",
+    "choices": ["Both stay the same", "The loss increases by 9"],
+    "answer": 0,
+    "why": "The second class is still ahead by one. A shared shift cancels in the softmax probabilities, so the loss and its gradient stay the same.",
+    "verifier": "extreme_logits_and_row_shifts"
+  },
+  "0060": {
+    "title": "Reassemble an uneven batch",
+    "input": "microbatch A  →  1 valid example\nmicrobatch B  →  2 valid + 1 ignored",
+    "question": "How much of the full update comes from B’s mean gradient?",
+    "choices": ["One half", "Two thirds"],
+    "answer": 1,
+    "why": "Three examples contribute gradients. Two come from B, so its mean gradient gets weight 2/3 when both updates start at the same parameters.",
+    "verifier": "weight_unequal_microbatches"
+  },
+  "0061": {
+    "title": "Squeeze the assignment workspace",
+    "input": "points   [0, 1, 9, 10]\ncenters  [0, 10]\nblock_size  →  1",
+    "question": "Which result should change when points are processed one at a time?",
+    "choices": ["The final centers", "None of the outputs"],
+    "answer": 1,
+    "why": "Blocking changes how many distances are stored at once. Every point still sees the same centers during each assignment step.",
+    "verifier": "small_assignment_batches"
+  },
+  "0062": {
+    "title": "Move both boxes together",
+    "input": "box A  +  (7, −5)\nbox B  +  (7, −5)",
+    "question": "How does their intersection-over-union change?",
+    "choices": ["It stays the same", "It increases with distance moved"],
+    "answer": 0,
+    "why": "Both boxes move together, preserving both the overlap and union areas. Their ratio stays fixed.",
+    "verifier": "invariance_and_large_output"
+  },
+  "0063": {
+    "title": "Ask for zero samples",
+    "input": "center = [0, 0, 0]\nsize = [1, 1, 1]\ncount = 0",
+    "question": "What shape should the sampler return?",
+    "choices": ["(0,)", "(0, 3)"],
+    "answer": 1,
+    "why": "Each sample has three coordinates. With no samples the row count drops to zero, and the coordinate axis keeps its width.",
+    "verifier": "zero_samples_and_invalid_size"
+  },
+  "0064": {
+    "title": "Land exactly on a rotated face",
+    "input": "box size      [4, 2, 6]\npoint (local) [2, 0, 0]\nyaw           π/3",
+    "question": "After rotating the point and box together, is the point inside?",
+    "choices": ["Inside", "Outside"],
+    "answer": 0,
+    "why": "The point lies exactly at the positive x half-extent. This contract includes the faces when testing local coordinates.",
+    "verifier": "faces_and_inverse_transform"
+  },
+  "0065": {
+    "title": "Let a sensor miss a point",
+    "input": "points  [[1, 2, 3], [NaN, NaN, NaN]]\nvalid   [true, false]\nposes   identity",
+    "question": "What belongs in the second output slot?",
+    "choices": ["[NaN, NaN, NaN]", "[0, 0, 0]"],
+    "answer": 1,
+    "why": "A masked slot carries no measurement. Zeroing its output lets later stages consume a finite tensor while the valid point keeps its coordinates.",
+    "verifier": "masked_nan_float32_and_strides"
+  },
+  "0066": {
+    "title": "Pool a mostly empty world",
+    "input": "grid          200 × 200 × 200\nvoxel A       2 points\nvoxel B       1 point",
+    "question": "How many rows belong in the output coordinates?",
+    "choices": ["2", "8,000,000"],
+    "answer": 0,
+    "why": "The sparse table has one row per occupied voxel. Points in the same voxel share a row and contribute to its count and mean.",
+    "verifier": "large_sparse_grid"
+  },
+  "0067": {
+    "title": "Jump a trillion characters",
+    "input": "runs   [('A', 10¹²), ('B', 10¹²)]\nindex  10¹²  (zero-based)",
+    "question": "Which character is at this position?",
+    "choices": ["A", "B"],
+    "answer": 1,
+    "why": "The last A has index 10¹² − 1. Run lengths are enough to land on the first B, even when the decoded sequence would be enormous.",
+    "verifier": "no_full_decode_or_mutation"
+  },
+  "0068": {
+    "title": "Read the intervals backwards",
+    "input": "intervals  [9,10), [−2,1), [0,8), [1,1)\norder      reversed",
+    "question": "What is their total covered length?",
+    "choices": ["11", "12"],
+    "answer": 0,
+    "why": "The middle two cover [−2,8), a length of 10. The separate [9,10) adds 1, and the empty interval adds zero.",
+    "verifier": "order_invariance_and_immutability"
+  },
+  "0069": {
+    "title": "Make every forecast perfect",
+    "input": "probabilities  [[1, 0], [0, 1]]\nlabels         [0, 1]",
+    "question": "What should ECE, Brier score and negative log likelihood return?",
+    "choices": ["All ones", "All zeros"],
+    "answer": 1,
+    "why": "Every prediction is correct at confidence one. The probability vectors equal the one-hot labels, and the log of each true-class probability is zero.",
+    "verifier": "generated_one_hot"
+  },
+  "0070": {
+    "title": "Cross the matching thresholds",
+    "input": "IoU matrix  [[0.4, 0.6]]\nlow         0.6\nhigh        0.5",
+    "question": "What should the matcher do with these thresholds?",
+    "choices": ["Raise ValueError", "Swap them silently"],
+    "answer": 0,
+    "why": "The low threshold must be at most the high threshold. Reversed thresholds would give the same IoU conflicting interpretations.",
+    "verifier": "validation_and_no_mutation"
+  },
+  "0071": {
+    "title": "Count islands on a checkerboard",
+    "input": "1  0  1\n0  1  0\n1  0  1",
+    "question": "With four-neighbor connectivity, how many islands are there?",
+    "choices": ["1", "5"],
+    "answer": 1,
+    "why": "Diagonal contact does not join four-neighbor components. Each occupied cell forms its own island.",
+    "verifier": "checkerboard_and_immutability"
+  },
+  "0072": {
+    "title": "Split a quoted field midstream",
+    "input": "chunk 1  →  '1,\"first'\nchunk 2  →  '\\nsecond\"'",
+    "question": "How many CSV records should the two chunks produce together?",
+    "choices": ["One", "Two"],
+    "answer": 0,
+    "why": "The quoted field is still open at the chunk boundary. Its newline is data inside the field, so both chunks belong to the same record.",
+    "verifier": "every_split_boundary"
+  },
+  "0073": {
+    "title": "Bootstrap an unchanging gap",
+    "input": "baseline loss   [5, 10, 7]\ncandidate loss  [3, 8, 5]",
+    "question": "Which interval will paired resampling produce?",
+    "choices": ["[0, 2]", "[2, 2]"],
+    "answer": 1,
+    "why": "Every trip improves by exactly 2. Any sample of those paired differences has mean 2, so both percentile bounds are 2.",
+    "verifier": "generated_constant_gap"
+  },
+  "0074": {
+    "title": "Append a late false alarm",
+    "input": "ranked detections  TP, FP, TP\nextra detection    FP with lower score\ntotal targets      2",
+    "question": "What happens to interpolated average precision?",
+    "choices": ["It stays at 5/6", "It drops to 1/2"],
+    "answer": 0,
+    "why": "The extra false positive arrives after the last increase in recall. It contributes no new recall interval to the precision envelope.",
+    "verifier": "generated_false_positive_tail"
+  },
+  "0075": {
+    "title": "Replay the random initialization",
+    "input": "same points, same k\nrun A   fresh Generator(seed=7)\nrun B   fresh Generator(seed=7)",
+    "question": "Should the selected landmarks match?",
+    "choices": ["Only the first landmark", "Every landmark"],
+    "answer": 1,
+    "why": "A fresh generator starts at the same state. Identical inputs and the same sequence of draws reproduce the entire selection.",
+    "verifier": "seeded_replay_and_no_mutation"
+  },
+  "0076": {
+    "title": "Slide a window that cannot fit",
+    "input": "input height × width    1 × 2\npooling window          2 × 2",
+    "question": "What does this pooling contract require?",
+    "choices": ["Raise ValueError", "Invent a padded row"],
+    "answer": 0,
+    "why": "There is no complete window at any position. The workout requires an explicit error for that geometry.",
+    "verifier": "reject_no_window"
+  },
+  "0077": {
+    "title": "Stack two coefficients on one coordinate",
+    "input": "A[0, 1] receives 2 and 3\nvector = [0, 4]",
+    "question": "What does this coordinate contribute to the first output?",
+    "choices": ["12", "20"],
+    "answer": 1,
+    "why": "Duplicate COO entries add at their coordinate. The effective coefficient is 5, which multiplies the second vector element, 4.",
+    "verifier": "generated_duplicates_against_dense"
+  },
+  "0078": {
+    "title": "Duplicate a header",
+    "input": "schema   id, speed\nheader   id, id\nrow      a, 1",
+    "question": "Where does the error belong?",
+    "choices": ["The entire input", "Only the first data row"],
+    "answer": 0,
+    "why": "With a duplicate header the column mapping is ambiguous for every row. The validator raises a global ValueError before producing row results.",
+    "verifier": "bad_header_is_a_global_error"
+  },
+  "0079": {
+    "title": "Put two plus signs together",
+    "input": "expression = '2++3'\ngrammar    = integers, +, *",
+    "question": "What result should the parser produce?",
+    "choices": ["5", "ValueError"],
+    "answer": 1,
+    "why": "This grammar accepts binary operators between integers. After the first plus it needs another integer.",
+    "verifier": "reject_malformed_grammar"
+  },
+  "0080": {
+    "title": "Score a coaster after a bad request",
+    "input": "score a valid Wooden coaster\nsubmit invalid speed = NaN\nscore the original coaster again",
+    "question": "How should the two valid scores compare?",
+    "choices": ["Identical", "The second score is NaN"],
+    "answer": 0,
+    "why": "The invalid request raises ValueError. A score depends only on the current coaster, so an intervening request cannot affect it.",
+    "verifier": "nonfinite_and_no_shared_state"
+  },
+  "0082": {
+    "title": "Spend the iteration budget",
+    "input": "reward = 1 at a self-loop\nγ = 0.99, tolerance = 10⁻¹⁵\nmaximum iterations = 2",
+    "question": "What should happen if the value estimate is still changing?",
+    "choices": ["Return the last estimate", "Raise RuntimeError"],
+    "answer": 1,
+    "why": "Stopping at the iteration limit can leave a large Bellman residual. The caller needs to know the estimate has not converged.",
+    "verifier": "nonconvergence_and_no_mutation"
+  },
+  "0083": {
+    "title": "Replay a terminal transition",
+    "input": "old Q = 0, reward = 5, α = 0.2\nnext-state values = [100, 200]\nterminal = true",
+    "question": "What is the updated Q value?",
+    "choices": ["1", "37"],
+    "answer": 0,
+    "why": "The episode ends at the transition. The target is the immediate reward, giving 0 + 0.2 × (5 − 0) = 1.",
+    "verifier": "generated_terminal_update"
+  },
+  "0091": {
+    "title": "Start at the finish line",
+    "input": "start state     terminal\nepisodes        3\nmaximum steps   5",
+    "question": "How many actions should the sampler record?",
+    "choices": ["Three", "Zero"],
+    "answer": 1,
+    "why": "Each episode visits its initial state and ends immediately. Its action sequence is empty and it collects no reward.",
+    "verifier": "terminal_start_has_no_actions"
+  },
+  "0094": {
+    "title": "Calibrate a score that never changes",
+    "input": "training scores  [0, 0, 0, 0]\nlabels           [0, 1, 1, 1]\nmethod           isotonic",
+    "question": "What probabilities should the calibrator return for scores −10, 0 and 10?",
+    "choices": ["[0.75, 0.75, 0.75]", "[0, 0.5, 1]"],
+    "answer": 0,
+    "why": "The only observed score has empirical positive rate 3/4. With a single fitted level, every query maps to that level.",
+    "verifier": "constant_one_class_and_empty_queries"
+  },
+  "0100": {
+    "title": "Close the last expert slot",
+    "input": "two tokens, two requests each\ncapacity per expert = 0",
+    "question": "Which requests are admitted?",
+    "choices": ["The top request per token", "None"],
+    "answer": 1,
+    "why": "A score can determine priority only when a slot exists. With zero capacity every entry of the admission mask is false.",
+    "verifier": "empty_zero_budget_and_no_mutation"
+  }
+}

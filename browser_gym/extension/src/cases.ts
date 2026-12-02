@@ -1,3 +1,4 @@
+import { tensorInspector } from './tensorInspector';
 import type { CheckSample } from './checker';
 
 export function replayCode(cases: unknown[], sourceHash: string): string {
@@ -89,6 +90,8 @@ export function sampleCard(sample: CheckSample, index: number): HTMLElement {
     column.append(element('h4', '', label), element('pre', '', content));
     grid.append(column);
   }
+  const inspector = tensorInspector(sample);
+  if (inspector) card.append(inspector);
   card.append(grid);
   return card;
 }

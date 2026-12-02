@@ -1,5 +1,7 @@
 import { Widget } from '@lumino/widgets';
 import { matchesWorkout, nextUp, sinceLastRep, topicOf, type WorkoutStats } from './home';
+import { createPlayground } from './playground';
+import { learningPaths } from './learningPaths';
 import { formatDuration } from './splits';
 
 export interface HomeWorkout {
@@ -49,7 +51,7 @@ export class HomePage extends Widget {
     heading.textContent = 'Workouts';
     const tip = document.createElement('p');
     tip.className = 'dojo-home-tip';
-    tip.textContent = 'Build intuition, implement from scratch, and test your reasoning. One workout at a time.';
+    tip.textContent = 'Mix attention weights, follow an idea into production, or open a workout and write the code.';
     const progress = document.createElement('div');
     progress.className = 'dojo-home-progress';
     const practiced = workouts.filter(workout => workout.stats.reps > 0).length;
@@ -66,7 +68,39 @@ export class HomePage extends Widget {
     header.append(brand, heading, tip, progress, actions);
     page.append(header);
 
+    const playground = createPlayground(workouts);
+    playground.id = 'dojo-playground';
+    const paths = learningPaths(workouts);
+    const nav = document.createElement('nav');
+    nav.className = 'dojo-studio-nav';
+    nav.setAttribute('aria-label', 'Practice studio');
+    const destinations = [
+      ['Playground', playground.id],
+      ...(paths ? [['Learning paths', paths.id]] : []),
+      ['Practice', 'dojo-practice'],
+      ['Workout library', 'dojo-library']
+    ];
+    for (const [title, id] of destinations) {
+      const jump = document.createElement('a');
+      jump.textContent = title;
+      jump.href = '#' + id;
+      // Jupyter owns the URL fragment. Scroll its inner page without navigating its router.
+      jump.onclick = event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        const target = this.node.querySelector<HTMLElement>('#' + id);
+        if (!target) return;
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'start' });
+      };
+      nav.append(jump);
+    }
+    page.append(nav, playground);
+    if (paths) page.append(paths);
+
     const featured = document.createElement('div');
+    featured.id = 'dojo-practice';
     featured.className = 'dojo-home-featured';
     page.append(featured);
     const suggested = nextUp(workouts.map(workout => ({ ...workout, lastRepAt: workout.stats.lastRepAt })), learningPath);
@@ -97,6 +131,7 @@ export class HomePage extends Widget {
 
     const topics = [...new Set(workouts.map(topicOf))];
     const library = document.createElement('section');
+    library.id = 'dojo-library';
     library.className = 'dojo-home-library';
     library.setAttribute('aria-labelledby', 'dojo-library-title');
     const libraryTitle = document.createElement('h2');

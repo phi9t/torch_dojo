@@ -82,7 +82,7 @@ def _pack_value(value, depth=0, budget=None):
         if value.dtype.kind not in "biufUS" or value.size > 256:
             return {"kind": "preview", "text": f"array {value.shape} · {value.dtype} (preview only)"}
         return {"kind": "array", "shape": list(value.shape), "dtype": str(value.dtype),
-                "data": _pack_value(value.tolist(), depth + 1, budget)}
+                "strides": list(value.strides), "data": _pack_value(value.tolist(), depth + 1, budget)}
     if isinstance(value, np.generic):
         return _pack_value(value.item(), depth, budget)
     if isinstance(value, float) and not np.isfinite(value):
