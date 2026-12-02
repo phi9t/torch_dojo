@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { answerEditor, runExplorePanel, scratchEditor } from './bench';
+import { answerEditor, problemPane, runExplorePanel, scratchEditor } from './bench';
 
 const evalSource = readFileSync(resolve(__dirname, '../../../../dojo/0059_stable_cross_entropy_eval.py'), 'utf8');
 const referenceFunction = evalSource.match(/def softmax_cross_entropy[\s\S]*?(?=\n\n# %% \[verifiers\])/)?.[0];
@@ -14,7 +14,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     test('learner runs cells and checks only the marked answer in a fresh worker', async ({ page }) => {
       await page.goto('lab/?exercise=0059');
-      await expect(page.locator('.jp-MarkdownCell h1').first()).toContainText('0059 · Stable Softmax Cross-Entropy');
+      await expect(problemPane(page).getByRole('heading', { name: 'Stable Softmax Cross-Entropy', exact: true }))
+        .toBeVisible({ timeout: 60_000 });
       const ground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
       const [r, g, b] = ground.match(/\d+/g)!.map(Number);
       expect(r + g + b > 382, `${colorScheme} page ground ${ground}`).toBe(colorScheme === 'light');
@@ -30,7 +31,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(status).toContainText('FAILED · source SHA-256', { timeout: 120_000 });
       await expect(status).toContainText('verify_baseline_equal_logits_and_single_example');
       await expect(status).toContainText('ms');
-      await expect(status).toContainText('checker.py');
+      await expect(status).toContainText(/File "checker_program\.py", line \d+, in verify_baseline_/);
 
       const answer = answerEditor(page);
       async function replaceAnswer(source: string) {

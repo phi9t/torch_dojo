@@ -6,6 +6,7 @@ import { answerPane, openTab } from './bench';
 const evalSource = readFileSync(resolve(__dirname, '../../../../dojo/0059_stable_cross_entropy_eval.py'), 'utf8');
 const referenceFunction = evalSource.match(/def softmax_cross_entropy[\s\S]*?(?=\n\n# %% \[verifiers\])/)?.[0];
 if (!referenceFunction) throw new Error('Could not find canonical reference function');
+// CodeMirror virtualizes long sources. Keep rep markers at the top when asserting the restored editor.
 const reference = `import numpy as np\n${referenceFunction}`;
 
 function answerCell(page: Page) {
@@ -23,18 +24,16 @@ function visibleNotebookHeading(page: Page) {
 
 async function loadGym(page: Page, url = 'lab/?exercise=0059') {
   await page.goto(url);
-  await expect(visibleNotebookHeading(page)).toContainText('0059', { timeout: 60_000 });
   const panel = page.locator('body');
   const status = page.locator('#torch-dojo-gym [role="status"]');
   const check = panel.getByRole('button', { name: /^Check (?!log)/ });
-  await expect(panel).toBeAttached({ timeout: 60_000 });
-  await expect(check).toBeAttached({ timeout: 60_000 });
   // A `path=` URL opens another notebook in front of the workout once it loads.
   const otherPath = new URL(url, 'http://gym.test').searchParams.get('path');
   if (otherPath) {
     await selectNotebook(page, otherPath.split('/').pop()!);
     await selectNotebook(page, '0059_stable_cross_entropy.ipynb');
   }
+  await expect(visibleNotebookHeading(page)).toContainText('0059', { timeout: 60_000 });
   await expect(check).toBeVisible({ timeout: 60_000 });
   await expect(check).toBeEnabled({ timeout: 60_000 });
   await openTab(page, 'Reps');
@@ -419,8 +418,10 @@ async function selectNotebook(page: Page, name: string) {
   // Workouts open in single-document mode, so there are no document tabs to click.
   await expect.poll(() => page.evaluate(async notebookName => {
     try {
-      await (window as Window & { __dojoActivateNotebook?: (name: string) => Promise<void> })
-        .__dojoActivateNotebook?.(notebookName);
+      const activate = (window as Window & { __dojoActivateNotebook?: (name: string) => Promise<void> })
+        .__dojoActivateNotebook;
+      if (!activate) return false;
+      await activate(notebookName);
       return true;
     } catch {
       return false;
@@ -511,20 +512,21 @@ test('hints, solution reveal, new attempts, and archives preserve attempt histor
   const answer = () => answerCell(page);
   const answerBeforeReveal = await answer().textContent();
 
-  const hint = panel.getByRole('button', { name: 'Hint', exact: true });
+  const help = panel.getByRole('region', { name: 'Workout help' });
+  const hint = help.getByRole('button', { name: 'Hint', exact: true });
   await hint.click();
-  await expect(panel).toContainText('Subtract each row');
+  await expect(help).toContainText('Subtract each row');
   await hint.click();
-  await expect(panel).toContainText('Average only valid rows');
+  await expect(help).toContainText('Average only valid rows');
   await panel.getByRole('button', { name: 'Collapse hints' }).click();
-  await expect(panel).not.toContainText('Average only valid rows');
+  await expect(help).not.toContainText('Average only valid rows');
   await expect(status).toContainText('Assistance recorded: hint 1, hint 2');
 
   await panel.getByRole('button', { name: 'Reveal solution' }).click();
-  await expect(panel).toContainText('def softmax_cross_entropy');
+  await expect(help).toContainText('def softmax_cross_entropy');
   await expect(answer()).toHaveText(answerBeforeReveal ?? '');
   await panel.getByRole('button', { name: 'Hide solution' }).click();
-  await expect(panel).not.toContainText('gradient[valid] = probabilities / count');
+  await expect(help).not.toContainText('gradient[valid] = probabilities / count');
   await expect(status).toContainText('solution reveal');
 
   await panel.getByLabel('Rep notes').fill('Remember the stable denominator.');
@@ -612,7 +614,7 @@ test('hints, solution reveal, new attempts, and archives preserve attempt histor
 test('learner can resume a prior attempt without losing the current attempt', async ({ page }) => {
   const { panel, status, check } = await loadGym(page);
   const notes = panel.getByLabel('Rep notes');
-  const firstSource = `${reference}\n# first attempt survives resume`;
+  const firstSource = `# first attempt survives resume\n${reference}`;
   const secondSource = 'import numpy as np\n# second attempt draft survives resume';
 
   await replaceAnswer(page, firstSource);
@@ -652,7 +654,7 @@ test('successful resume preserves unsaved background gym edits when another note
   await installTransitionControls(page);
   const { panel, status } = await loadGym(page, 'lab/index.html?exercise=0059&path=notebooks/0060_classifier_step.ipynb');
   const notes = panel.getByLabel('Rep notes');
-  const firstSource = `${reference}\n# background first attempt remains selectable`;
+  const firstSource = `# background first attempt remains selectable\n${reference}`;
   const secondSource = 'import numpy as np\n# unsaved background second attempt survives resume';
 
   await selectNotebook(page, '0059_stable_cross_entropy.ipynb');
@@ -735,7 +737,7 @@ test('same-exercise resume keeps the selected attempt source across an autosave 
   await installTransitionControls(page);
   const { panel, status } = await loadGym(page);
   const notes = panel.getByLabel('Rep notes');
-  const firstSource = `${reference}\n# first attempt selected across transition`;
+  const firstSource = `# first attempt selected across transition\n${reference}`;
   const secondSource = 'import numpy as np\n# second attempt must not overwrite first during resume';
 
   await replaceAnswer(page, firstSource);
@@ -790,7 +792,7 @@ test('overlapping new attempt click is ignored while resume transition is locked
   await installTransitionControls(page);
   const { panel, status } = await loadGym(page);
   const notes = panel.getByLabel('Rep notes');
-  const firstSource = `${reference}\n# first source survives overlapping transition`;
+  const firstSource = `# first source survives overlapping transition\n${reference}`;
   const secondSource = 'import numpy as np\n# second source survives overlapping transition';
 
   await replaceAnswer(page, firstSource);
@@ -828,7 +830,7 @@ test('open exercise cannot overwrite the visible model while resume transition i
   await installTransitionControls(page);
   const { panel, status } = await loadGym(page);
   const notes = panel.getByLabel('Rep notes');
-  const firstSource = `${reference}\n# first source survives overlapping open`;
+  const firstSource = `# first source survives overlapping open\n${reference}`;
   const secondSource = 'import numpy as np\n# second source must not overwrite target during open';
 
   await replaceAnswer(page, firstSource);
@@ -879,7 +881,7 @@ test('import archive is ignored while resume transition is locked', async ({ pag
   const { panel, status } = await loadGym(page);
   const notes = panel.getByLabel('Rep notes');
   const importSource = 'import numpy as np\n# imported archive must wait for transition lock';
-  const firstSource = `${reference}\n# first source survives overlapping import`;
+  const firstSource = `# first source survives overlapping import\n${reference}`;
   const secondSource = 'import numpy as np\n# second source survives overlapping import';
 
   await replaceAnswer(page, importSource);
@@ -947,7 +949,7 @@ test('failed import keeps local check bound to restored attempt when another tab
   const { panel, status, check } = await loadGym(page);
   const notes = panel.getByLabel('Rep notes');
   const importedSource = 'import numpy as np\n# imported source must be removed after failed import';
-  const firstSource = `${reference}\n# local restored attempt checked after failed import`;
+  const firstSource = `# local restored attempt checked after failed import\n${reference}`;
   const secondSource = `${reference}\n# other tab active attempt must remain untouched`;
 
   await replaceAnswer(page, importedSource);
@@ -1355,7 +1357,7 @@ test('background autosave interval persists edits without a controlled tick', as
 test('autosave ignores unrelated notebook tabs while the gym panel remains active', async ({ page }) => {
   const { panel, status, check } = await loadGym(page, 'lab/?exercise=0059');
   const notes = panel.getByLabel('Rep notes');
-  const savedSource = `${reference}\n# source that must survive unrelated tab`;
+  const savedSource = `# source that must survive unrelated tab\n${reference}`;
 
   await replaceAnswer(page, savedSource);
   await notes.fill('notes that must survive unrelated tab');
