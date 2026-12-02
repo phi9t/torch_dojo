@@ -10,6 +10,7 @@ export type StageOrder = 'cumulative' | 'independent';
 export interface StagedResult {
   stage?: string;
   checks?: Array<{ name: string }>;
+  owned_checkpoint_passed?: boolean;
 }
 
 interface StagedReceipt {
@@ -35,16 +36,19 @@ export function isFinished(stages: string[], passed: Set<string>, order: StageOr
   return order === 'cumulative' ? passed.has(stages[stages.length - 1]) : stages.every(stage => passed.has(stage));
 }
 
-export function passedStages(stages: string[], receipts: StagedReceipt[], order: StageOrder): Set<string> {
-  const passed = new Set<string>();
-  for (const receipt of receipts) {
-    if (receipt.status !== 'passed') continue;
-    const index = resultStage(stages, receipt.result);
-    if (index < 0) continue;
-    if (order === 'independent') passed.add(stages[index]);
-    else for (const stage of stages.slice(0, index + 1)) passed.add(stage);
+/** A reference can help with prerequisites, but cannot earn a substituted checkpoint. */
+export function creditedStages(stages: string[], receipt: StagedReceipt, order: StageOrder): string[] {
+  if (receipt.status !== 'passed') return [];
+  const index = resultStage(stages, receipt.result);
+  if (index < 0) return [];
+  if (order === 'independent') {
+    return receipt.result?.owned_checkpoint_passed === false ? [] : [stages[index]];
   }
-  return passed;
+  return stages.slice(0, index + 1);
+}
+
+export function passedStages(stages: string[], receipts: StagedReceipt[], order: StageOrder): Set<string> {
+  return new Set(receipts.flatMap(receipt => creditedStages(stages, receipt, order)));
 }
 
 const STAGE_NAMES: Record<string, string> = {

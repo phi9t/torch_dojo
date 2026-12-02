@@ -48,6 +48,13 @@ describe('workoutStats', () => {
     );
     expect(stats.highest).toBe('2 of 3 checkpoints');
   });
+
+  it('records the rep but awards no checkpoint or best time for a reference-only pass', () => {
+    const assisted = { createdAt: '2026-10-01', receipts: [{
+      status: 'passed', activeSecondsAtCheck: 9, result: { stage: 'init', owned_checkpoint_passed: false }
+    }] };
+    expect(workoutStats([assisted], ['init'], 'independent')).toEqual({ reps: 1, lastRepAt: '2026-10-01' });
+  });
 });
 
 describe('nextUp', () => {

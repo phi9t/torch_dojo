@@ -27,7 +27,9 @@ async function openLab(page: Page) {
 async function checkCheckpoint(page: Page, checkpoint: string, outcome = 'PASSED') {
   await page.getByLabel('Check stage').selectOption(checkpoint);
   await page.getByRole('button', { name: /^Check (?!log)/ }).click();
-  await expect(page.locator('#torch-dojo-gym [role="status"]')).toContainText(`${outcome} · source SHA-256`, { timeout: 120_000 });
+  const status = page.locator('#torch-dojo-gym [role="status"]');
+  await expect(status).toContainText(`checkpoint_${checkpoint} (`, { timeout: 120_000 });
+  await expect(status).toContainText(`${outcome} · source SHA-256`);
 }
 
 test('the lab brief is typed by checkpoint, and its drills run', async ({ page }) => {
@@ -80,9 +82,18 @@ test('checkpoints pass in any order, each with its own split, stamp and squares'
 test('a pass that used a reference component says so in the detail panel', async ({ page }) => {
   await openLab(page);
   await replaceAnswer(page, substitutedDiagnosis);
-  await checkCheckpoint(page, 'diagnose');
+  await checkCheckpoint(page, 'backward');
   const results = page.getByRole('region', { name: 'Check results' });
+  await expect(results).toContainText('Remove its override');
+  await expect(seal(page, 'Backward', 'Checkpoints')).toHaveAttribute('aria-label', 'Backward: current stage');
+  await checkCheckpoint(page, 'diagnose');
+  // Diagnose owns both the diagnosis and loss_and_grads. Train only consumes the latter.
+  await expect(seal(page, 'Diagnose', 'Checkpoints')).toHaveAttribute('aria-label', 'Diagnose: current stage');
+  await expect(seal(page, 'Backward', 'Checkpoints')).toHaveAttribute('aria-label', 'Backward: not passed yet');
   await results.getByRole('group', { name: 'Diagnose' }).getByRole('button', { name: /checkpoint diagnose: passed/ }).click();
   await expect(results.getByRole('region', { name: 'Verifier detail' }))
-    .toContainText('Reference substitution: this check used the reference loss_and_grads (Backward checkpoint), so its pass is not independent credit.');
+    .toContainText('This check earns no independent credit for the Backward checkpoint.');
+  await replaceAnswer(page, reference + '\nREFERENCE_OVERRIDES = {"loss_and_grads"}\n');
+  await checkCheckpoint(page, 'train');
+  await expect(seal(page, 'Train', 'Checkpoints')).toHaveAttribute('aria-label', /^Train: passed/);
 });

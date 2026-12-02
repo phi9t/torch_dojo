@@ -25,6 +25,25 @@ describe('repSplits', () => {
     expect(repSplits(rep, ['init', 'forward'], 'independent')).toEqual({ forward: 50 });
   });
 
+  it('times the learner’s first owned pass even when reference checks passed earlier', () => {
+    const checkpoints = ['backward', 'train'];
+    const assisted = {
+      status: 'passed', activeSecondsAtCheck: 10,
+      result: { stage: 'backward', owned_checkpoint_passed: false }
+    };
+    const ownTrain = {
+      status: 'passed', activeSecondsAtCheck: 30,
+      result: { stage: 'train', owned_checkpoint_passed: true,
+        substitutions: [{ function: 'loss_and_grads', checkpoint: 'backward', independent_credit: false }] }
+    };
+    const rep = { receipts: [assisted, ownTrain] };
+    expect(repSplits(rep, checkpoints, 'independent')).toEqual({ train: 30 });
+    expect(finishTime(rep, checkpoints, 'independent')).toBeUndefined();
+    const finished = { receipts: [...rep.receipts, receipt('backward', 'passed', 45)] };
+    expect(bestSplits([rep, finished], checkpoints, 'independent')).toEqual({ train: 30, backward: 45 });
+    expect(finishTime(finished, checkpoints, 'independent')).toBe(45);
+  });
+
   it('marks a split unknown when its first passing receipt predates timing', () => {
     const rep: SplitRep = { receipts: [receipt('baseline', 'passed'), receipt('baseline', 'passed', 80)] };
     expect(repSplits(rep, STAGES, 'cumulative')).toEqual({ baseline: null });
