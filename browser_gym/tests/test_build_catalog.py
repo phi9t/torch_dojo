@@ -39,6 +39,9 @@ def test_build_0059_from_canonical_pair(tmp_path):
 def test_catalog_keeps_0059_assistance_and_mlp_checkpoints(tmp_path):
     entries = build(ROOT, tmp_path, ["0059", "mlp"])
     assert [entry["id"] for entry in entries] == ["0059", "mlp"]
+    for entry in entries:
+        notebook = json.loads((tmp_path / entry["notebook"]).read_text())
+        assert notebook["metadata"]["language_info"]["mimetype"] == "text/x-python"
     assert len(entries[0]["hints"]) == 3
     assert "def softmax_cross_entropy" in entries[0]["solution"]
     assert entries[0]["stages"] == ["baseline", "followup", "production"]

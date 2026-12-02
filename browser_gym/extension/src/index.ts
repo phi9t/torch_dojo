@@ -131,8 +131,13 @@ function downloadBlob(blob: Blob, filename: string): void {
  */
 function keepShellChromeHidden(app: JupyterFrontEnd): void {
   const shell = app.shell as LabShell;
+  const workout = new URLSearchParams(window.location.search).has('exercise');
   const hide = () => {
     if (shell.mode !== 'single-document') return;
+    if (workout && shell.isSideTabBarVisible('left')) {
+      shell.collapseLeft();
+      shell.toggleSideTabBarVisibility('left');
+    }
     // The title strip carries only the document name; the menu strip is empty
     // because the main menu is disabled. Layout restores can show them again.
     for (const area of (shell.layout as PanelLayout).widgets) {
@@ -261,6 +266,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       for (const drill of predictionSaves.keys()) flushPrediction(drill);
     }
     const bench = new Bench({
+      homeHref,
       exerciseId: exercise.id,
       title: exercise.title,
       topics: exercise.concepts ?? [],
@@ -793,6 +799,11 @@ const plugin: JupyterFrontEndPlugin<void> = {
       const model = await currentExerciseModel();
       if (!model) throw new Error('Open the exercise notebook first.');
       const visibleNotebook = clone(notebook);
+      // Earlier reps relied on the kernel to report a language after startup.
+      const metadata = visibleNotebook.metadata;
+      if (metadata && !metadata.language_info?.name) {
+        metadata.language_info = { ...metadata.language_info, name: 'python', mimetype: 'text/x-python' };
+      }
       const brief = visibleNotebook.cells[0];
       const currentBrief = starterNotebook?.cells[0];
       const briefSource = brief && (Array.isArray(brief.source) ? brief.source.join('') : brief.source);
@@ -1328,10 +1339,6 @@ const plugin: JupyterFrontEndPlugin<void> = {
     kernelActions.append(kernelStatus, interrupt, restart);
 
     // Side rail: identity, stage seals, then quiet controls.
-    const brand = document.createElement('a');
-    brand.className = 'dojo-eyebrow dojo-home-link';
-    brand.href = homeHref;
-    brand.textContent = '← All workouts';
     const findWorkout = document.createElement('button');
     findWorkout.type = 'button';
     findWorkout.className = 'dojo-find-workout';
@@ -1360,7 +1367,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     progressHeading.textContent = stageOrder === 'independent' ? 'Checkpoints' : 'Stages';
     const railTop = document.createElement('div');
     railTop.className = 'dojo-rail-top';
-    railTop.append(brand, findWorkout);
+    railTop.append(findWorkout);
     const railProgress = document.createElement('div');
     railProgress.className = 'dojo-rail-progress';
     railProgress.append(railHeading, timer.node, progressHeading, seals.node, repSummary);
@@ -1426,7 +1433,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     stop.classList.add('dojo-stop-button');
     const scratchControls = document.createElement('div');
     scratchControls.className = 'dojo-action-row dojo-scratch-controls';
-    scratchControls.append(bench.scratchToggle, bench.scratchRun, bench.shortcutsToggle);
+    scratchControls.append(bench.scratchToggle, bench.scratchRun);
     const resultsHeader = document.createElement('div');
     resultsHeader.className = 'dojo-results-header';
     const resultsTitle = document.createElement('h3');
@@ -1434,7 +1441,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     const resultsNote = document.createElement('span');
     resultsNote.textContent = 'Fresh Python worker';
     resultsHeader.append(resultsTitle, resultsNote);
-    panel.append(resultsHeader, grid.node, readout, feedbackSection, helpSection, scratchControls, bench.scratchNote, bench.shortcutsPanel);
+    panel.append(resultsHeader, grid.node, readout, feedbackSection, helpSection, scratchControls, bench.scratchNote);
     setAttemptTransitionControlsDisabled(true);
 
     // Bench shortcuts. The selectors are more specific than the notebook's own
@@ -1452,8 +1459,8 @@ const plugin: JupyterFrontEndPlugin<void> = {
       execute: () => bench.runScratch()
     });
     app.commands.addCommand('torch-dojo:toggle-expand', {
-      label: 'Expand the answer',
-      execute: () => bench.toggleExpanded()
+      label: 'Toggle focus editor',
+      execute: () => bench.toggleFocus()
     });
     app.commands.addCommand('torch-dojo:stop-check', {
       label: 'Stop check',

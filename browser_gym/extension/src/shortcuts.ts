@@ -11,9 +11,16 @@ export const SHORTCUTS: Array<{ combo: string; action: string }> = [
   { combo: 'Mod+Shift+Enter', action: 'Run the answer, then each scratch cell' },
   { combo: 'Mod+Enter', action: 'Check the answer at the selected stage' },
   { combo: 'Mod+.', action: 'Stop a running check' },
-  { combo: 'Mod+Shift+E', action: 'Expand the answer, or show the problem again' },
+  { combo: 'Mod+Shift+E', action: 'Focus the editor, or restore the previous layout' },
   { combo: 'Mod+K', action: 'Switch to another workout' },
-  { combo: 'Tab', action: 'Accept a completion (they appear as you type; Ctrl+Space asks for them)' }
+  { combo: 'Tab', action: 'Accept a completion' },
+  { combo: 'Alt+/', action: 'Request completion with Emacs keys enabled (Ctrl+Space in standard mode)' },
+  { combo: 'Ctrl+Space', action: 'Set the Emacs mark, then move to extend the region' },
+  { combo: 'Alt+W', action: 'Copy the region to the Emacs kill ring' },
+  { combo: 'Ctrl+W', action: 'Cut the region to the ring' },
+  { combo: 'Ctrl+K', action: 'Kill to line end. Repeat to collect successive lines' },
+  { combo: 'Ctrl+Y', action: 'Yank the newest kill. Alt+Y cycles earlier entries immediately after a yank' },
+  { combo: 'Ctrl+G', action: 'Cancel the mark or completion' }
 ];
 
 /** A tooltip that names the action and its shortcut. */

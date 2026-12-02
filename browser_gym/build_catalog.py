@@ -749,6 +749,7 @@ def _build_dojo_exercise(root: Path, out: Path, exercise_id: str, base_url: str)
     hints = list(metadata["hints"]) if isinstance(metadata.get("hints"), list) else []
     notebook = {"nbformat": 4, "nbformat_minor": 5,
                 "metadata": {"kernelspec": {"display_name": "Python (Pyodide)", "language": "python", "name": "python"},
+                             "language_info": {"name": "python", "mimetype": "text/x-python", "file_extension": ".py"},
                              "dojo": {"exercise_id": exercise_id}},
                 "cells": [
                     _markdown(f"# {exercise_id} · {metadata.get('heading', metadata['title'])}\n\n{instructions}\n"),
@@ -823,6 +824,7 @@ def _build_mlp_lab(root: Path, out: Path, base_url: str) -> dict:
     }
     notebook = {"nbformat": 4, "nbformat_minor": 5,
                 "metadata": {"kernelspec": {"display_name": "Python (Pyodide)", "language": "python", "name": "python"},
+                             "language_info": {"name": "python", "mimetype": "text/x-python", "file_extension": ".py"},
                              "dojo": {"exercise_id": "mlp"}},
                 "cells": [
                     _markdown(f"# MLP Modeling Lab\n\n{render_brief(sections, checkpoint_ids)}\n"),

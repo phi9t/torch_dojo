@@ -50,9 +50,9 @@ or side panels are shown; `jupyter-lite.json` disables them (ADR 0003).
 
 ### The Bench
 
-Each workout opens on the Bench, one focus at a time:
+Each workout opens on the Bench. Use **Sidebar**, **Description**, and **Results** in the top bar to fold each pane independently. **Focus editor** hides all three and puts the cursor in your answer. **Exit focus** restores your previous layout. The Torch Dojo wordmark returns to all workouts.
 
-- **Side rail:** **← All workouts** (home), the stage seals (the lab's
+- **Side rail:** The stage seals (the lab's
   checkpoints), this rep's active-time timer, the rep summary, the kernel
   status with interrupt and restart, the **Learning path**, and the theme
   toggle. The page follows the system light or dark setting until you pick a
@@ -69,10 +69,9 @@ Each workout opens on the Bench, one focus at a time:
   squares, grouped by stage (or checkpoint), selects the first failing square;
   its detail panel shows the error, timing, captured case and **Load case into
   scratch**. A scratch cell opens below on request; **Run scratch** reruns the
-  answer and then the scratch cells. **Expand** gives the answer the whole page
-  beside the rail (remembered across workouts).
+  answer and then the scratch cells. Pane choices are remembered across workouts.
 
-Below 1100px the rail, problem and answer stack into one column. Use **↓ Answer**
+Below 1100px the open panes stack into one column. On phones, the sidebar and description start folded. Use **↓ Answer**
 and **↑ Problem** to jump directly between panes without remounting the editor
 or losing the current code. The rail also includes a clickable **Find workout**
 control for the same keyboard switcher.
@@ -87,6 +86,8 @@ as independent credit. Each check creates a fresh Pyodide worker. Browser checks
 submit only the answer cell, so imports and helpers an answer needs must be in
 that cell.
 
+The editor wraps long lines and shows line numbers. Type `np.linalg.no` to see `norm` with its signature and description, then press Tab to insert it. Common NumPy APIs under `np` and `numpy` have local completions and distinct colors for namespaces, calls, types and constants. The notebook kernel adds suggestions for other APIs and names you have defined.
+
 ### Keyboard
 
 | Shortcut | Action |
@@ -95,17 +96,27 @@ that cell.
 | `⌘/Ctrl+Enter` | check the answer at the selected stage |
 | `⌘/Ctrl+.` | stop a running check |
 | `⌘/Ctrl+Shift+Enter` | run the answer, then each scratch cell (also **Run scratch**) |
-| `⌘/Ctrl+Shift+E` | expand the answer to the whole page, or show the problem again |
+| `⌘/Ctrl+Shift+E` | focus the editor, or restore the previous layout |
 | `⌘/Ctrl+K` | open the workout switcher (filter by id, title or topic; arrows and Enter) |
-| `Tab` | accept a completion; NumPy and your own names appear as you type (`Ctrl+Space` asks) |
+| `Tab` | accept a completion; request suggestions with `Alt+/` in Emacs mode or `Ctrl+Space` in standard mode |
 | Arrow keys | move within the tab list or the verifier squares |
 
 Shortcuts don't fire while you type a drill prediction, except `⌘/Ctrl+K`.
 
-The **Shortcuts** panel (beside **Run scratch**) has an opt-in **Emacs keys**
-toggle: `Ctrl+A/E/F/B/N/P/D/K/Y` and `Alt+F/B/D` in code editors. With it on,
-`Ctrl+K` inside an editor deletes to the end of the line, and the workout
-switcher opens with `Ctrl+K` from outside an editor.
+The **Emacs keys** button above the editor switches the keymap immediately and remembers the choice.
+New Mac profiles start in Emacs mode. Windows and Linux start in standard mode. On a Mac,
+Emacs `C-` means Control, and `M-` means Option. Command shortcuts such as `⌘A` keep their usual behavior.
+
+| Emacs keys | Editor action |
+| --- | --- |
+| `C-f`, `C-b`, `C-n`, `C-p` | Move one character or one line. In an open completion menu, `C-n/p` selects the next or previous suggestion. |
+| `C-a`, `C-e`, `M-f`, `M-b` | Move to a line boundary or by a word. |
+| `C-v`, `M-v`, `M-<`, `M->` | Page down/up or jump to the beginning/end of the buffer. |
+| `C-Space` | Set the mark and extend the region by moving. |
+| `M-w`, `C-w` | Copy or cut the selected region to the shared answer/scratch kill ring. |
+| `C-k`, `M-d`, `M-Backspace` | Kill to line end, forward a word, or backward a word. Consecutive kills accumulate. |
+| `C-y`, `M-y` | Yank the newest kill, then cycle the last yank through earlier entries. |
+| `C-g`, `C-/` | Cancel selection or completion, or undo the last edit. |
 
 ### Reps and splits
 
