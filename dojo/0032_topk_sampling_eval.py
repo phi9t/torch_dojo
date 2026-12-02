@@ -15,24 +15,33 @@ def sample_top_k_top_p(logits, top_k=0, top_p=1.0, temperature=1.0):
         raise ValueError("top_p must be in (0,1]")
     if not isinstance(temperature, (float, int)) or not math.isfinite(temperature) or temperature <= 0:
         raise ValueError("temperature must be finite and positive")
-    # Ordering on the original logits is identical to ordering after positive scaling.
-    order = sorted(range(logits.numel()), key=lambda i: (-float(logits[i]), i))
-    order = [i for i in order if math.isfinite(float(logits[i]))]
+    # Metal has no float64 tensors. Copy once for the same high-precision
+    # filtering and seeded sampling there. CPU and CUDA stay on-device.
+    values = logits.detach().cpu() if logits.device.type == "mps" else logits.detach()
+    # Stable sorting preserves increasing vocabulary index within each tie.
+    order = torch.argsort(values, descending=True, stable=True)
     if top_k:
         order = order[:top_k]
-    values = torch.stack([logits[i] for i in order]).to(torch.float64) / temperature
-    probs = torch.softmax(values, dim=0)
+    values = values[order].to(torch.float64)
+    if temperature >= 1:
+        # Halving both operands and the temperature preserves (x - max) / T
+        # while keeping even the difference between opposite extremes in range.
+        values = values * .5
+        temperature = temperature * .5
+    probs = torch.softmax((values - values[0]) / temperature, dim=0)
     if top_p < 1:
-        count = int((torch.cumsum(probs, 0) < top_p).sum().item()) + 1
-        order, probs = order[:count], probs[:count]
-    chosen = torch.multinomial(probs, 1).item()
-    return order[chosen]
+        mass_before = torch.cat([probs.new_zeros(1), probs.cumsum(0)[:-1]])
+        probs = probs.masked_fill(mass_before >= top_p, 0)
+    # multinomial accepts unnormalized weights and never draws a masked entry.
+    return order[torch.multinomial(probs, 1)].item()
 
 # %% [verifiers]
 def verify_baseline_top_k_and_tie(sample_top_k_top_p):
     x = torch.tensor([0., 4., 4.])
     for _ in range(5):
-        assert sample_top_k_top_p(x, top_k=1) == 1
+        token = sample_top_k_top_p(x, top_k=1)
+        assert isinstance(token, int) and not isinstance(token, bool), "return the Python int token index"
+        assert token == 1
     for seed in range(20):
         torch.manual_seed(seed)
         assert sample_top_k_top_p(x, top_k=2) in (1, 2)
@@ -59,10 +68,19 @@ def verify_followup_top_p_keeps_boundary_token(sample_top_k_top_p):
 
 
 def verify_followup_top_k_precedes_top_p(sample_top_k_top_p):
-    x = torch.tensor([0., 1., 2., 3.])
-    for seed in range(30):
-        torch.manual_seed(seed)
-        assert sample_top_k_top_p(x, top_k=2, top_p=.99) in (2, 3)
+    # With four equal logits, top-p=.5 would keep two tokens. Applying
+    # top-k=2 first renormalizes to [.5,.5], so the first token alone suffices.
+    x = torch.zeros(4)
+    torch.manual_seed(23)
+    assert all(sample_top_k_top_p(x, top_k=2, top_p=.5) == 0 for _ in range(40))
+
+
+def verify_followup_temperature_changes_nucleus(sample_top_k_top_p):
+    x = torch.tensor([math.log(4), 0.])
+    torch.manual_seed(31)
+    cold = {sample_top_k_top_p(x, top_p=.8, temperature=.5) for _ in range(60)}
+    warm = {sample_top_k_top_p(x, top_p=.8, temperature=2.) for _ in range(60)}
+    assert cold == {0} and warm == {0, 1}, (cold, warm)
 
 
 def verify_production_stability_and_immutability(sample_top_k_top_p):
@@ -72,6 +90,22 @@ def verify_production_stability_and_immutability(sample_top_k_top_p):
         torch.manual_seed(seed)
         assert sample_top_k_top_p(x) in (0, 1)
     assert torch.equal(x, before)
+
+
+def verify_production_temperature_with_extreme_finite_logits(sample_top_k_top_p):
+    # Naively scaling the maximum to 1e310 produces inf before softmax.
+    x = torch.tensor([1e308, 9e307], dtype=torch.float64)
+    assert sample_top_k_top_p(x, temperature=.01) == 0
+    # A direct subtraction overflows even though the scaled difference is -2.
+    x = torch.tensor([1e308, -1e308], dtype=torch.float64)
+    torch.manual_seed(61)
+    draws = {sample_top_k_top_p(x, temperature=1e308) for _ in range(160)}
+    assert draws == {0, 1}, draws
+    # Dividing these neighboring logits before subtracting rounds their gap
+    # to 2, changing the first token's mass from .791 to .881.
+    x = torch.tensor([1e308, math.nextafter(1e308, 0.)], dtype=torch.float64)
+    draws = {sample_top_k_top_p(x, temperature=1.5e292, top_p=.83) for _ in range(100)}
+    assert draws == {0, 1}, draws
 
 
 def verify_production_replay_and_distribution(sample_top_k_top_p):

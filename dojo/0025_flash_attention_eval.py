@@ -19,26 +19,31 @@ def flash_attention(Q, K, V, block_size=32):
     sk = K.shape[1]
     if sk == 0 and sq:
         raise ValueError("queries require keys")
-    if sq == 0:
-        return V.new_empty((b, 0, V.shape[-1]))
-    chunks = []
-    for i in range(0, sq, block_size):
-        q = Q[:, i:i+block_size]
-        width = q.shape[1]
-        m = Q.new_full((b, width, 1), -torch.inf)
-        mass = Q.new_zeros((b, width, 1))
-        weighted = Q.new_zeros((b, width, V.shape[-1]))
-        for j in range(0, sk, block_size):
-            k, v = K[:, j:j+block_size], V[:, j:j+block_size]
-            scores = q @ k.transpose(-2, -1) / math.sqrt(d)
-            next_m = torch.maximum(m, scores.max(-1, keepdim=True).values)
-            correction = torch.exp(m - next_m)
-            e = torch.exp(scores - next_m)
-            weighted = weighted * correction + e @ v
-            mass = mass * correction + e.sum(-1, keepdim=True)
-            m = next_m
-        chunks.append(weighted / mass)
-    return torch.cat(chunks, dim=1)
+    # Keep the chosen accumulation dtype even when called from an AMP region.
+    with torch.autocast(Q.device.type, enabled=False):
+        if sq == 0:
+            # The empty matmuls preserve the gradient connection to all three inputs.
+            return (Q @ K.transpose(-2, -1)) @ V
+        accum_dtype = torch.float32 if Q.dtype in (torch.float16, torch.bfloat16) else Q.dtype
+        chunks = []
+        for i in range(0, sq, block_size):
+            q = Q[:, i:i+block_size].to(accum_dtype)
+            width = q.shape[1]
+            m = q.new_full((b, width, 1), -torch.inf)
+            mass = q.new_zeros((b, width, 1))
+            weighted = q.new_zeros((b, width, V.shape[-1]))
+            for j in range(0, sk, block_size):
+                k = K[:, j:j+block_size].to(accum_dtype)
+                v = V[:, j:j+block_size].to(accum_dtype)
+                scores = q @ k.transpose(-2, -1) / math.sqrt(d)
+                next_m = torch.maximum(m, scores.max(-1, keepdim=True).values)
+                correction = torch.exp(m - next_m)
+                e = torch.exp(scores - next_m)
+                weighted = weighted * correction + e @ v
+                mass = mass * correction + e.sum(-1, keepdim=True)
+                m = next_m
+            chunks.append((weighted / mass).to(V.dtype))
+        return torch.cat(chunks, dim=1)
 
 # %% [verifiers]
 def _dense(Q, K, V):
@@ -99,8 +104,45 @@ def verify_production_noncontiguous_gradients(flash_attention):
     got = flash_attention(q[:, ::2], k[:, ::2], v[:, ::2], 2)
     expected = _dense(q[:, ::2], k[:, ::2], v[:, ::2])
     assert torch.allclose(got, expected, atol=1e-11)
-    got.square().sum().backward()
-    assert all(t.grad is not None and torch.isfinite(t.grad).all() for t in (q, k, v))
+    upstream = torch.linspace(-1, 1, got.numel(), dtype=got.dtype).reshape_as(got)
+    actual_grads = torch.autograd.grad(got, (q, k, v), upstream)
+    dense_grads = torch.autograd.grad(expected, (q, k, v), upstream)
+    for name, actual, dense in zip(("Q", "K", "V"), actual_grads, dense_grads):
+        assert torch.allclose(actual, dense, atol=1e-11, rtol=1e-10), f"incorrect {name} gradient"
+
+
+def verify_production_low_precision_tiles(flash_attention):
+    for dtype in (torch.float16, torch.bfloat16):
+        q = torch.tensor([[[300., 300.], [0., 0.]]], dtype=dtype)
+        k = torch.tensor([[[300., 300.], [300., 300.], [-300., -300.]]], dtype=dtype)
+        v = torch.tensor([[[50000.], [50000.], [-50000.]]], dtype=dtype)
+        # Both the largest score and the unnormalized sum of the first two
+        # values exceed the fp16 range. The final weighted mean fits.
+        expected = _dense(q.float(), k.float(), v.float()).to(dtype)
+        for block in (1, 2):
+            got = flash_attention(q, k, v, block)
+            torch.testing.assert_close(got, expected, rtol=torch.finfo(dtype).eps, atol=0)
+
+
+def verify_production_autocast_preserves_score_precision(flash_attention):
+    q = torch.tensor([[[301., 300.]]], dtype=torch.float16)
+    k = torch.tensor([[[301., 300.], [300., 301.]]], dtype=q.dtype)
+    v = torch.tensor([[[1.], [0.]]], dtype=q.dtype)
+    # Scores before scaling differ by exactly one, but round to the same bf16.
+    expected = _dense(q.float(), k.float(), v.float()).to(q.dtype)
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        got = flash_attention(q, k, v, 1)
+    torch.testing.assert_close(got, expected, rtol=3e-3, atol=0)
+
+
+def verify_production_empty_query_backward(flash_attention):
+    q = torch.empty(1, 0, 3, requires_grad=True)
+    k = torch.ones(1, 2, 3, requires_grad=True)
+    v = torch.ones(1, 2, 5, requires_grad=True)
+    got = flash_attention(q, k, v)
+    assert got.shape == (1, 0, 5)
+    for grad, t in zip(torch.autograd.grad(got.sum(), (q, k, v)), (q, k, v)):
+        assert torch.equal(grad, torch.zeros_like(t))
 
 # %%
 from torch_judge import evaluate

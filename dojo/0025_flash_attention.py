@@ -31,9 +31,12 @@ check("0025_flash_attention_eval.py", stage="followup")
 
 # %%
 # Production: reject nonpositive block sizes and incompatible tensors.
-# Handle non-contiguous views and gradients. For forward inference under
+# Match dense attention's Q/K/V gradients, including zero gradients for empty
+# queries. For fp16/bf16, compute each tile's scores and online sums in fp32
+# even inside an autocast context, and return the input dtype. Can subtracting
+# the row maximum repair an overflow in Q @ K.T? For forward inference under
 # torch.no_grad(), excluding Q/K/V storage, a blockwise implementation can
-# use O(B*Sq*Dv + B*block_size^2 + B*block_size*(Dv+1)) peak workspace.
+# use O(B*Sq*Dv + B*block_size*(block_size+D+Dv)) peak workspace.
 # Ordinary PyTorch autograd retains intermediates from many tiles for backward;
 # this Python implementation does not promise that bound during training.
 # A memory-efficient backward needs a custom backward or recomputation.

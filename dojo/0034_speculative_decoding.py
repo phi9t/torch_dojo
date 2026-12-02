@@ -23,13 +23,18 @@ check("0034_speculative_decoding_eval.py", stage="baseline")
 
 # %%
 # Follow-up: if p=q, every draft token is accepted. K=0 returns [].
-# For a rejected token where p[t]=0 and q[t]=1, residual sampling must
-# select only positive p-q entries. Why is sampling from p itself wrong?
+# Suppose p=[.125,.25,.375,.25], q=[.5,.25,.125,.125] and the proposal
+# is token 0. Predict its acceptance chance, then the conditional probability
+# of each replacement. Which tokens could sampling from p incorrectly emit?
 check("0034_speculative_decoding_eval.py", stage="followup")
 
 # %%
-# Production: reject malformed shape, token IDs, negative/nonfinite values,
-# non-normalized rows, or a draft token with q[t]=0. Do this before drawing
-# randomness. Do not mutate inputs; seeded torch RNG replays outcomes.
+# Production: accept signed integer token tensors, including int8 IDs for a
+# large vocabulary. Reject malformed shape, token IDs, negative/nonfinite values,
+# or a draft token with q[t]=0. Check each row's mass before drawing randomness.
+# Allow a mass error up to max(1e-6, dtype epsilon / 2) from storing probabilities,
+# then normalize accepted rows before computing ratios and residuals. A float16
+# input can use float32 working arithmetic. Seeded torch RNG must replay outcomes;
+# leave the input tensors unchanged.
 # Iterating K rows is natural; use only O(V) working memory per rejection.
 check("0034_speculative_decoding_eval.py", stage="production")

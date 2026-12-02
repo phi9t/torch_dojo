@@ -12,22 +12,30 @@ def speculative_decode(target_probs, draft_probs, draft_tokens):
             or tokens.dtype not in (torch.int8, torch.int16, torch.int32, torch.int64)
             or p.device != q.device or tokens.device != p.device):
         raise ValueError("need probability matrices [K,V] and integer draft tokens [K]")
-    if (not torch.isfinite(p).all() or not torch.isfinite(q).all()
-            or (p < 0).any() or (q < 0).any()
-            or not torch.allclose(p.sum(1), torch.ones(p.shape[0], device=p.device, dtype=p.dtype), atol=1e-6, rtol=0)
-            or not torch.allclose(q.sum(1), torch.ones(q.shape[0], device=q.device, dtype=q.dtype), atol=1e-6, rtol=0)):
-        raise ValueError("rows must be finite probability distributions")
+    work_dtype = torch.promote_types(torch.float32, torch.promote_types(p.dtype, q.dtype))
+    p_mass = p.sum(1, dtype=work_dtype)
+    q_mass = q.sum(1, dtype=work_dtype)
+    for matrix, mass in ((p, p_mass), (q, q_mass)):
+        atol = max(1e-6, torch.finfo(matrix.dtype).eps / 2)
+        if (not torch.isfinite(matrix).all() or (matrix < 0).any()
+                or (mass - 1).abs().gt(atol).any()):
+            raise ValueError("rows must be finite probability distributions")
+    # Compare and index in a dtype that can represent the vocabulary size.
+    tokens = tokens.long()
     if ((tokens < 0) | (tokens >= p.shape[1])).any():
         raise ValueError("draft token outside vocabulary")
-    if tokens.numel() and (q[torch.arange(len(tokens), device=q.device), tokens.long()] <= 0).any():
+    rows = torch.arange(len(tokens), device=tokens.device)
+    proposed = q[rows, tokens].to(work_dtype) / q_mass
+    if (proposed <= 0).any():
         raise ValueError("draft token must have positive proposal probability")
+    target = p[rows, tokens].to(work_dtype) / p_mass
+    chances = (target / proposed).clamp(max=1)
     accepted = []
-    for i, t in enumerate(tokens.tolist()):
-        chance = min(1., float(p[i, t]) / float(q[i, t]))
-        if chance == 1 or (chance > 0 and torch.rand(()).item() < chance):
+    for i, (t, chance) in enumerate(zip(tokens.tolist(), chances.tolist())):
+        if chance == 1 or (chance > 0 and torch.rand((), device=p.device).item() < chance):
             accepted.append(t)
             continue
-        residual = torch.clamp(p[i] - q[i], min=0)
+        residual = (p[i].to(work_dtype) / p_mass[i] - q[i].to(work_dtype) / q_mass[i]).clamp_min(0)
         mass = residual.sum()
         if mass <= 0:
             raise ValueError("rejection requires positive residual mass")
@@ -64,6 +72,26 @@ def verify_followup_residual_distribution(speculative_decode):
     assert 195 < results.count(2) < 255, results.count(2)
 
 
+def verify_followup_partial_acceptance_and_correction(speculative_decode):
+    # Conditional on proposing 0, accept with .125/.5 = 1/4. If rejected,
+    # only tokens 2 and 3 have excess target mass, in a 2:1 ratio.
+    # The certain second proposal is emitted only when the first is accepted.
+    p = torch.tensor([[.125, .25, .375, .25], [0., 1., 0., 0.]])
+    q = torch.tensor([[.5, .25, .125, .125], [0., 1., 0., 0.]])
+    tokens = torch.tensor([0, 1])
+    counts = {(0, 1): 0, (2,): 0, (3,): 0}
+    torch.manual_seed(103)
+    for _ in range(900):
+        result = tuple(speculative_decode(p, q, tokens))
+        assert result in counts, f"incorrect continuation or residual token: {result}"
+        counts[result] += 1
+    # Expected counts 225, 450 and 225. Test the two conditional laws
+    # separately so one bias cannot hide the other.
+    assert 160 <= counts[(0, 1)] <= 290, f"wrong acceptance probability: {counts}"
+    rejected = counts[(2,)] + counts[(3,)]
+    assert abs(counts[(2,)] / rejected - 2 / 3) < .09, f"wrong residual weights: {counts}"
+
+
 def verify_production_validation(speculative_decode):
     valid = torch.tensor([[.5, .5]])
     cases = ((valid, valid, torch.tensor([2])),
@@ -79,6 +107,33 @@ def verify_production_validation(speculative_decode):
             pass
         else:
             raise AssertionError(f"accepted malformed inputs {args}")
+
+
+def verify_production_invalid_tail_preserves_rng(speculative_decode):
+    p = torch.tensor([[.25, .75], [.5, .5]])
+    q = torch.tensor([[.5, .5], [1., 0.]])
+    before = torch.random.get_rng_state()
+    try:
+        speculative_decode(p, q, torch.tensor([0, 1]))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("validate the entire block before accepting any token")
+    assert torch.equal(before, torch.random.get_rng_state()), "invalid block consumed randomness"
+
+
+def verify_production_narrow_integer_tokens(speculative_decode):
+    p = torch.zeros(1, 256)
+    p[0, 7] = 1
+    assert speculative_decode(p, p, torch.tensor([7], dtype=torch.int8)) == [7]
+
+
+def verify_production_rounded_probability_rows(speculative_decode):
+    # A half-ulp row-mass error can arise after probabilities are stored in
+    # fp16. Both rows here normalize to exactly [.5, .5].
+    p = torch.tensor([[.499755859375, .499755859375]], dtype=torch.float16)
+    q = torch.tensor([[.5, .5]], dtype=torch.float32)
+    assert speculative_decode(p, q, torch.tensor([0])) == [0]
 
 
 def verify_production_replay_and_immutability(speculative_decode):
