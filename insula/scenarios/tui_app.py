@@ -151,10 +151,11 @@ class ScenarioApp(App):
         self._request("snapshot")
 
     def _refresh_logs(self) -> None:
-        for widget_id, tail in self._log_tails.items():
+        # A timer tick may arrive while Textual is unmounting the log panes.
+        for pane in self.query('.monitor-log').results(RichLog):
+            tail = self._log_tails.get(pane.id)
             if tail is None:
                 continue
-            pane = self.query_one(f'#{widget_id}', RichLog)
             for line in tail.poll():
                 pane.write(line)
 
