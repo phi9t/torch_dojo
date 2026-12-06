@@ -22,6 +22,8 @@ function swap(from: string, to: string) {
 }
 
 const WORKOUTS: Qualification[] = [
+  { id: '0141', mutate: swap('runs[:,:,None]==runs[:,None,:]', 'document_ids[:,:,None]==document_ids[:,None,:]'), failingVerifier: 'verify_followup_edges' },
+  { id: '0148', mutate: swap('np.add.at(de,tokens[real],dx[real])', 'de[tokens[real]] = dx[real]'), failingVerifier: 'verify_production_contract' },
   { id: '0133', mutate: swap('grads[j] += _sum_to(db, b.shape)', 'grads[j][...] = _sum_to(db, b.shape)'), failingVerifier: 'verify_baseline_repeated_parent' },
   { id: '0134', mutate: swap('labels = tokens[batch, time + 1]', 'labels = tokens[batch, time]'), failingVerifier: 'verify_baseline_predict_the_next_token' },
   { id: '0135', mutate: swap('dv = weights.swapaxes(-1, -2) @ grad_out', 'dv = weights @ grad_out'), failingVerifier: 'verify_baseline_two_token_hand_trace' },

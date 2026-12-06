@@ -67,6 +67,76 @@ WALKTHROUGHS = {
         ("h =", "Update the residual stream", "Project the mixed heads back into the model channels and add the original input."),
         ("hidden =", "Apply the tokenwise network", "Normalize the updated residual, expand the channels, apply ReLU, and project back before the second skip connection."),
     ],
+    '0137': [
+        ('', 'Validate the batch', 'Widths and token IDs must be integers; no truncation.'),
+        ('x =', 'Allocate independent metadata', 'The mask is about occupied positions, not token values.'),
+        ('for b,', 'Copy each sequence', 'Use each sequence length to mark exactly the written slots.'),
+    ],
+    '0138': [
+        ('', 'Validate the packing policy', 'Whole documents must fit within a row.'),
+        ('rows,', 'Track occupied space', 'First-fit visits every existing row in order.'),
+        ('for i,', 'Place each document', 'Write matching token and document slices, preserving original IDs.'),
+    ],
+    '0139': [
+        ('', 'Validate document IDs', 'The input is an integer matrix.'),
+        ('pos =', 'Allocate position metadata', 'Padding positions have a harmless position zero.'),
+        ('for b,', 'Walk contiguous runs', 'Close each run at a boundary and reset local positions.'),
+        ('return pos', 'Flatten and prefix-sum', 'Real flat indices gather the tokens; cumulative lengths delimit the segments.'),
+    ],
+    '0140': [
+        ('', 'Check aligned inputs', 'Tokens and IDs must share the batch/time layout.'),
+        ('y =', 'Allocate ignored targets', 'Initialize every source slot to ignored.'),
+        ('m[:,:-1]', 'Choose valid transitions', 'Both adjacent tokens must belong to the same nonnegative document.'),
+        ('y[:,:-1]', 'Gather the next token', 'Apply the eligibility mask before selecting the shifted target.'),
+    ],
+    '0141': [
+        ('', 'Check metadata', 'Every row has its own independent document layout.'),
+        ('starts =', 'Derive run IDs', 'A change of raw ID begins a new run, so a reused ID cannot reconnect segments.'),
+        ('valid =', 'Mark real tokens', 'Padding cannot be queried or attended to.'),
+        ('return', 'Intersect the masks', 'Broadcast equality and intersect with a lower triangle.'),
+    ],
+    '0142': [
+        ('', 'Validate matching tensors', 'Allowed is a boolean matrix; scores and upstream are finite float64.'),
+        ('p=', 'Start with zero probabilities', 'An empty support stays zero.'),
+        ('rows=', 'Select nonempty supports', 'Subtract the maximum only where a key is visible.'),
+        ('return p,', 'Differentiate rowwise', 'The softmax VJP is p times the centered upstream.'),
+    ],
+    '0143': [
+        ('', 'Validate the attention inputs', 'Use one head and the same shape for Q/K/V and upstream.'),
+        ('starts=', 'Build block-causal visibility', 'A contiguous run is the unit of isolation.'),
+        ('p=', 'Normalize the visible keys', 'Only real query rows enter the softmax.'),
+        ('dp=', 'Propagate the VJP', 'Differentiate values, probabilities, scores, queries, and keys.'),
+    ],
+    '0144': [
+        ('', 'Check the flat layout', 'The final cumulative offset equals the number of real tokens.'),
+        ('out=', 'Allocate only flat outputs', 'No global NxN score tensor is needed.'),
+        ('for start,', 'Process each interval', 'Use a local causal softmax and count logical triangular pairs.'),
+    ],
+    '0145': [
+        ('', 'Validate rotary dimensions', 'Each adjacent feature pair shares one angle.'),
+        ('theta=', 'Broadcast positions and frequencies', 'Angles have shape [T,D/2].'),
+        ('def rotate', 'Rotate adjacent pairs', 'Use the same sine/cosine for both coordinates of each pair.'),
+    ],
+    '0146': [
+        ('', 'Check document and role metadata', 'Assistant role is target-aligned.'),
+        ('starts=', 'Build visibility independently', 'All real prompt and assistant tokens remain available to their document.'),
+        ('supervised=', 'Select response targets', 'Shift the assistant role by one before testing the source logit.'),
+    ],
+    '0147': [
+        ('', 'Validate ranks and parameter shape', 'All per-token gradients share one parameter width.'),
+        ('sums=', 'Accumulate sufficient statistics', 'Gather valid values before summing to exclude masked NaNs.'),
+        ('for i,', 'Accumulate across microbatches', 'Use the same count across every rank and microbatch.'),
+        ('if not count', 'Normalize globally', 'Compensate for DDP rank averaging; define zero-count behavior.'),
+    ],
+    '0148': [
+        ('', 'Validate the model and tokens', 'Padding sentinels must never index the embedding table.'),
+        ('x=', 'Gather token embeddings', 'Only real token IDs participate.'),
+        ('starts=', 'Build isolated attention', 'Each run has its own causal triangle.'),
+        ('h=', 'Build the residual and choose targets', 'The target role is shifted, independent of attention visibility.'),
+        ('y=', 'Compute stable token-mean loss', 'Every valid target receives equal weight.'),
+        ('dw=', 'Backpropagate the head and shared attention', 'The input participates as Q, K, V, and residual, so four contributions must accumulate.'),
+        ('de=', 'Scatter repeated embedding gradients', 'Use scatter-add; repeated token IDs may receive multiple contributions.'),
+    ],
 }
 
 

@@ -6,7 +6,7 @@ test('the lightweight entry leads through the workshop to a working decoder', as
   await expect(page).toHaveURL(/\/arcade\/$/);
   await page.locator('a[href="../workshop/"]').first().click();
   await expect(page.getByRole('heading', { name: 'Transformer Workshop' })).toBeVisible();
-  for (const id of ['0133', '0134', '0135', '0136']) {
+  for (const id of ['0133', '0134', '0135', '0136', '0137', '0138', '0139', '0140', '0141', '0142', '0143', '0144', '0145', '0146', '0147', '0148']) {
     await expect(page.locator(`article a[href="../lab/?exercise=${id}"]`)).toBeVisible();
     await expect(page.locator(`article a[href="../lab/?exercise=${id}&view=production"]`)).toBeVisible();
   }

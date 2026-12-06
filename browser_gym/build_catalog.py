@@ -17,6 +17,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from browser_gym.reference_steps import reference_steps
+from browser_gym.packing_workshop import PACKING_EXERCISES
 from browser_gym.transformer_workshop import WORKSHOP_EXERCISES
 from torch_judge.review import motifs
 from torch_judge.scripts import TaggedScript, script_cells as _cells
@@ -337,6 +338,7 @@ QUALIFIED_DOJO_EXERCISES: dict[str, dict[str, object]] = {
 }
 
 QUALIFIED_DOJO_EXERCISES.update(WORKSHOP_EXERCISES)
+QUALIFIED_DOJO_EXERCISES.update(PACKING_EXERCISES)
 
 DEFAULT_CATALOG_IDS = [
     "0059",
@@ -371,6 +373,7 @@ DEFAULT_CATALOG_IDS = [
     "0094",
     "0080",
     *WORKSHOP_EXERCISES,
+    *PACKING_EXERCISES,
     "microgpt",
 ]
 
@@ -914,6 +917,7 @@ def build(root: Path, out: Path, ids: list[str], *, base_url: str = "/") -> list
         entries.append(entry)
     _attach_learning_path(entries, LEARNING_PATH)
     _attach_learning_path(entries, [*WORKSHOP_EXERCISES, "microgpt"])
+    _attach_learning_path(entries, list(PACKING_EXERCISES))
     (out / "motifs.json").write_text(json.dumps(motifs(), indent=2) + "\n")
     (out / "catalog.json").write_text(json.dumps(entries, indent=2) + "\n")
     return entries

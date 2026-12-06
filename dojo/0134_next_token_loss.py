@@ -18,6 +18,8 @@
 # Inputs are finite float64 logits and integer [B,T] token and document IDs.
 # Require V >= 1 and valid target IDs in [0,V). Reject shape, dtype or scored
 # target errors with ValueError. Leave inputs intact.
+#
+# For focused practice on masking and packing, see workouts 0137–0148.
 
 # %%
 import numpy as np

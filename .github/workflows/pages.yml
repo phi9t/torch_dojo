@@ -59,7 +59,7 @@ jobs:
           export DOJO_CHROME_PATH="$(node -p "require('playwright').chromium.executablePath()")"
           npx playwright test playground.spec.ts production_guide.spec.ts workspace_explorer.spec.ts editor_layout.spec.ts editor.spec.ts numpy_editor.spec.ts curriculum.spec.ts
           npx playwright test home.spec.ts --grep "root links preserve"
-          npx playwright test numpy_workouts.spec.ts --grep "013[3-6] qualifies"
+          npx playwright test numpy_workouts.spec.ts --grep "(013[3-6]|014[18]) qualifies"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: browser_gym/dist
